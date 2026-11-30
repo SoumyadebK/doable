@@ -195,6 +195,8 @@ if ($APPOINTMENT_TYPE == 'group_class') {
     $APPOINTMENT_DATA['START_TIME'] = date('H:i:s', strtotime($START_TIME));
     $APPOINTMENT_DATA['END_TIME'] = date('H:i:s', strtotime($convertedTime)); */
 
+    $APPOINTMENT_DATA['DATE'] = date('Y-m-d', strtotime($_POST['APPOINTMENT_DATE']));
+
     if (isset($_POST['START_TIME']) && isset($_POST['END_TIME'])) {
         $APPOINTMENT_DATA['START_TIME'] = date('H:i:s', strtotime($_POST['START_TIME']));
         $APPOINTMENT_DATA['END_TIME'] = date('H:i:s', strtotime($_POST['END_TIME']));
