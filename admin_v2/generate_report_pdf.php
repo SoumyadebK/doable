@@ -41,5 +41,16 @@ $dompdf->setPaper($paper_size, $orientation);
 // Render the HTML as PDF
 $dompdf->render();
 
+// Determine the correct filename
+if (!empty($_GET['end_date'])) {
+    // Date Range Mode: Use dates (e.g., 11-16_11-20)
+    $start = date('m-d', strtotime($_GET['start_date']));
+    $end = date('m-d', strtotime($_GET['end_date']));
+    $filename = $report_type . '_' . $start . '_' . $end . '.pdf';
+} else {
+    // Week Mode: Use week number
+    $filename = $report_type . '_' . $_GET['week_number'] . '.pdf';
+}
+
 // Output the generated PDF to the browser
-$dompdf->stream($report_type . '_' . $_GET['week_number'] . '.pdf', ['Attachment' => true]); // Set 'Attachment' to true to force download
+$dompdf->stream($filename, ['Attachment' => true]);

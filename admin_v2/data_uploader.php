@@ -1800,21 +1800,38 @@ function uploadPaymentSchedule($db, $db_account, $PK_LOCATION, array $rows)
         }
         if ($dateError) continue;
 
-        $owedRes = $db_account->Execute("
-            SELECT SUM(FINAL_AMOUNT) AS OWED
+        // 1. Get the total Amount (FINAL_AMOUNT of active services)
+        $totalRes = $db_account->Execute("
+            SELECT SUM(FINAL_AMOUNT) AS TOTAL_AMOUNT
             FROM DOA_ENROLLMENT_SERVICE
             WHERE PK_ENROLLMENT_MASTER = " . intval($PK_ENROLLMENT_MASTER) . "
               AND STATUS = 'A'
         ");
-        $amountOwed = (float)($owedRes->fields['OWED'] ?? 0);
+        $totalAmount = (float)($totalRes->fields['TOTAL_AMOUNT'] ?? 0);
 
-        if (abs($scheduleSum - $amountOwed) > 0.01) {
+        // 2. Get the total Paid (Sum of successful payments)
+        $paidRes = $db_account->Execute("
+            SELECT SUM(AMOUNT) AS TOTAL_PAID
+            FROM DOA_ENROLLMENT_PAYMENT
+            WHERE PK_ENROLLMENT_MASTER = " . intval($PK_ENROLLMENT_MASTER) . "
+              AND PAYMENT_STATUS = 'Success'
+        ");
+        $totalPaid = (float)($paidRes->fields['TOTAL_PAID'] ?? 0);
+
+        // 3. Calculate the open balance
+        $openBalance = $totalAmount - $totalPaid;
+        if ($openBalance < 0) $openBalance = 0; // Prevent negative balance edge cases
+
+        // 4. Compare schedule total with open balance
+        if (abs($scheduleSum - $openBalance) > 0.01) {
             $results[] = [
                 'ok'             => false,
                 'message'        => $label . ' rejected: schedule total ' . number_format($scheduleSum, 2, '.', '') .
-                    ' does not match amount owed ' . number_format($amountOwed, 2, '.', ''),
+                    ' does not match open Balance ' . number_format($openBalance, 2, '.', '') .
+                    ' (Amount ' . number_format($totalAmount, 2, '.', '') .
+                    ', Paid ' . number_format($totalPaid, 2, '.', '') . ')',
                 'schedule_total' => $scheduleSum,
-                'amount_owed'    => $amountOwed,
+                'open_balance'   => $openBalance,
             ];
             continue;
         }
@@ -1835,10 +1852,10 @@ function uploadPaymentSchedule($db, $db_account, $PK_LOCATION, array $rows)
         ");
 
         $BILLING_DATA = [
-            'ACTUAL_AMOUNT'     => $amountOwed,
+            'ACTUAL_AMOUNT'     => $totalAmount,
             'DOWN_PAYMENT'      => 0,
-            'BALANCE_PAYABLE'   => $amountOwed,
-            'TOTAL_AMOUNT'      => $amountOwed,
+            'BALANCE_PAYABLE'   => $openBalance,
+            'TOTAL_AMOUNT'      => $openBalance,
             'PAYMENT_METHOD'    => 'Flexible Payments',
             'NUMBER_OF_PAYMENT' => count($parsedRows),
             'FIRST_DUE_DATE'    => $parsedRows[0]['due_date'],
