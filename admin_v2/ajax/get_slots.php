@@ -8,25 +8,47 @@ $DEFAULT_LOCATION_ID = $_SESSION['DEFAULT_LOCATION_ID'];
 /**
  * @throws Exception
  */
-function getTimeSlot($interval, $start_time, $end_time): array
+function getTimeSlot($interval, $start_time, $end_time, $LOCATION_OPEN_TIME, $LOCATION_CLOSE_TIME): array
 {
-    $start = new DateTime($start_time);
-    $end = new DateTime($end_time);
-    $startTime = $start->format('H:i');
-    $endTime = $end->format('H:i');
-    $i = 0;
-    $time = [];
-    while ((strtotime($startTime) <= strtotime($endTime)) && ((strtotime($endTime) - strtotime($startTime) >= ($interval * 60)))) {
-        $start = $startTime;
-        $end = date('H:i', strtotime('+' . $interval . ' minutes', strtotime($startTime)));
-        $startTime = date('H:i', strtotime('+' . $interval . ' minutes', strtotime($startTime)));
-        $i++;
-        if (strtotime($startTime) <= strtotime($endTime)) {
-            $time[$i]['slot_start_time'] = $start;
-            $time[$i]['slot_end_time'] = $end;
-        }
+    $interval = (int) $interval;
+    if ($interval <= 0) {
+        return [];
     }
-    return $time;
+
+    // Works with "04:45 PM", "21:00:00", "16:45", or full datetimes
+    $toMinutes = function ($t): int {
+        $ts = strtotime((string) $t);
+        return ((int) date('G', $ts)) * 60 + (int) date('i', $ts);
+    };
+    $fmt = fn(int $m): string => sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
+
+    $start = $toMinutes($start_time);
+    $open  = $toMinutes($LOCATION_OPEN_TIME);
+    $close = $toMinutes($LOCATION_CLOSE_TIME);
+
+    $slots = [];
+
+    // 1) Backward: from start_time toward open time
+    $t = $start;
+    while ($t - $interval >= $open) {
+        $t -= $interval;
+        array_unshift($slots, [
+            'slot_start_time' => $fmt($t),
+            'slot_end_time'   => $fmt($t + $interval),
+        ]);
+    }
+
+    // 2) Forward: from start_time toward close time
+    $t = $start;
+    while ($t + $interval <= $close) {
+        $slots[] = [
+            'slot_start_time' => $fmt($t),
+            'slot_end_time'   => $fmt($t + $interval),
+        ];
+        $t += $interval;
+    }
+
+    return array_values($slots);
 }
 
 
@@ -160,7 +182,7 @@ function getShortDayName($dayNumber)
     return $days[$dayNumber] ?? null;
 }
 
-
+$is_slot_selected = 0;
 if (empty($_POST['slot_time'])) {
     $is_disable = 0;
     $selected = "";
@@ -193,7 +215,9 @@ if (empty($_POST['slot_time'])) {
 
     if ($SERVICE_PROVIDER_ID > 0 && $PK_LOCATION > 0) {
         $dayNumber = date('N', strtotime($date));
-        $location_operational_hour = $db_account->Execute("SELECT MIN(DOA_OPERATIONAL_HOUR.OPEN_TIME) AS OPEN_TIME, MAX(DOA_OPERATIONAL_HOUR.CLOSE_TIME) AS CLOSE_TIME FROM DOA_OPERATIONAL_HOUR WHERE DAY_NUMBER = '$dayNumber' AND CLOSED = 0 AND PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")");
+        $location_operational_hour = $db_account->Execute("SELECT MIN(DOA_OPERATIONAL_HOUR.OPEN_TIME) AS OPEN_TIME, MAX(DOA_OPERATIONAL_HOUR.CLOSE_TIME) AS CLOSE_TIME FROM DOA_OPERATIONAL_HOUR WHERE DAY_NUMBER = '$dayNumber' AND CLOSED = 0 AND PK_LOCATION IN (" . $DEFAULT_LOCATION_ID . ")");
+        $LOCATION_OPEN_TIME = $location_operational_hour->fields['OPEN_TIME'] ?? '00:00:00';
+        $LOCATION_CLOSE_TIME = $location_operational_hour->fields['CLOSE_TIME'] ?? '23:00:00';
         $user_operational_hours = $db_account->Execute("SELECT * FROM `DOA_SERVICE_PROVIDER_LOCATION_HOURS` WHERE PK_USER = '$SERVICE_PROVIDER_ID' AND PK_LOCATION = " . $PK_LOCATION);
         if ($location_operational_hour->RecordCount() > 0 && $user_operational_hours->RecordCount() > 0) {
             $LOCATION_SLOT_START = $location_operational_hour->fields['OPEN_TIME'] ?? '00:00:00';
@@ -238,7 +262,7 @@ if (empty($_POST['slot_time'])) {
     //echo $SLOT_START." - ".$SLOT_END; die();
     $time_slot_array = [];
     try {
-        $time_slot_array = getTimeSlot($duration, $SLOT_START, $SLOT_END);
+        $time_slot_array = getTimeSlot($duration, $SLOT_START, $SLOT_END, $LOCATION_OPEN_TIME, $LOCATION_CLOSE_TIME);
     } catch (Exception $e) {
         echo $e->getMessage();
     }
@@ -250,7 +274,7 @@ if (empty($_POST['slot_time'])) {
             if ($SLOT_START == '00:00:00' && $SLOT_END == '23:00:00') {
                 $disabled = "pointer-events: none; background-color: red !important;";
                 $is_disable = 1;
-            } elseif ((date('H:i', strtotime($item['slot_start_time'])) < date('H:i', strtotime($SLOT_START))) || date('H:i', strtotime($item['slot_end_time'])) > date('H:i', strtotime($SLOT_END))) {
+            } elseif (empty($slot_time) && ((date('H:i', strtotime($item['slot_start_time'])) < date('H:i', strtotime($SLOT_START))) || date('H:i', strtotime($item['slot_end_time'])) > date('H:i', strtotime($SLOT_END)))) {
                 $disabled = "pointer-events: none; background-color: gray !important;";
                 $is_disable = 1;
             } else {
@@ -265,11 +289,19 @@ if (empty($_POST['slot_time'])) {
             if ($is_disable === 0) {
                 if ((date('H:i', strtotime($item['slot_start_time'])) == date('H:i', strtotime($START_TIME))) && date('H:i', strtotime($item['slot_end_time'])) == date('H:i', strtotime($END_TIME)) || (!empty($slot_time) && date('H:i', strtotime($item['slot_start_time'])) == date('H:i', strtotime($slot_time))) || (!empty($slot_time) && date('H:i', strtotime($slot_time)) > date('H:i', strtotime($item['slot_start_time']))) && (date('H:i', strtotime($slot_time)) < date('H:i', strtotime($item['slot_end_time'])))) {
                     $selected = "background-color: #39b54a !important; color: white;";
+                    if ($is_slot_selected == 0) {
+                        $is_slot_selected = 1;
+                    }
                 }
             } ?>
             <span data-is_disable="<?= $is_disable ?>" data-is_selected="<?= (($slot_time) ? 0 : (($selected) ? 1 : 0)) ?>" class="slot_btn <?= ($selected) ? 'selected_slot' : '' ?>" id="slot_btn_<?= $key ?>" onclick="selectSlot(this, <?= $key ?>, '<?= $item['slot_start_time'] ?>', '<?= $item['slot_end_time'] ?>')" style="<?= ($selected) ?: $disabled ?>"><?= date('h:i A', strtotime($item['slot_start_time'])) ?> - <?= date('h:i A', strtotime($item['slot_end_time'])) ?></span>
         <?php }
     } else { ?>
-        <span data-is_disable="1" class="slot_btn">No slot available on your selected date</span>
-<?php }
-} ?>
+        <p style="grid-column: 1 / -1; margin: 0; font-size: 12px; color: #ff7247;">No slot available on your selected date</p>
+    <?php }
+}
+
+if ($is_slot_selected == 0 && !empty($slot_time)) { ?>
+    <br>
+    <p style="grid-column: 1 / -1; margin: 0; font-size: 12px; color: #ff7247;"> <?= $slot_time ?> does not fit a <?= $duration ?> minute lesson. Please pick a green time. </p>
+<?php } ?>

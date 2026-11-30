@@ -1296,6 +1296,8 @@ if ($location_operational_hour->RecordCount() > 0) {
     }
 
     function getSlotsForAppointmentCreation(param) {
+        $(param).closest('.tab-pane').find('#START_TIME').val('');
+        $(param).closest('.tab-pane').find('#END_TIME').val('');
         let PK_SERVICE_PROVIDER = $(param).closest('.tab-pane').find('#PK_SERVICE_PROVIDER').val();
         let PK_LOCATION = $(param).closest('.tab-pane').find('#SELECTED_CUSTOMER_ID').find(':selected').data('location_id');
         $(param).closest('.tab-pane').find('#PK_LOCATION').val(PK_LOCATION);
