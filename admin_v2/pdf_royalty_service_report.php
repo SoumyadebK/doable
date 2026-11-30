@@ -645,8 +645,8 @@ foreach ($resultsArray as $key => $result) {
                             </tbody>
                         </table>
                         <div>
-                            I have checked this statement and certify that it is correct and complete. I also certify that none of the above listed enrollments or payments resulted in violation of the Arthur Murray International Inc. dollar limitation policy or limitations set by other regulatory agencies.<br>
-                            I further certify that all the above have been enrolled on Arthur Murray International Inc. approved student enrollment agreements.<br><br>
+                            I have checked this statement and certify that it is correct and complete. I also certify that none of the above listed enrollments or payments resulted in violation of the <?= $business_name ?> dollar limitation policy or limitations set by other regulatory agencies.<br>
+                            I further certify that all the above have been enrolled on <?= $business_name ?> approved student enrollment agreements.<br><br>
                             Prepared by : ............................ Title : ............................ Date : ............................ Signed franchisee ............................
                         </div>
                     </div>

@@ -122,6 +122,7 @@ $PAYMENT_QUERY = "SELECT
                     AND DOA_ENROLLMENT_PAYMENT.NOT_EXPORT_TO_AMI = 0
                     AND DOA_ENROLLMENT_PAYMENT.TYPE IN ('Payment', 'Adjustment')
                     AND DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE NOT IN (5)
+                     AND DOA_ENROLLMENT_PAYMENT.IS_IMPORTED = 0
                     AND DOA_ENROLLMENT_PAYMENT.PAYMENT_DATE BETWEEN '" . date('Y-m-d', strtotime($from_date)) . "' AND '" . date('Y-m-d', strtotime($to_date)) . "'
                     AND (
                         DOA_ENROLLMENT_PAYMENT.PK_ORDER IS NOT NULL
@@ -227,6 +228,7 @@ $REFUND_QUERY = "SELECT
                     AND DOA_ENROLLMENT_PAYMENT.NOT_EXPORT_TO_AMI = 0
                     AND DOA_ENROLLMENT_PAYMENT.TYPE = 'Refund'
                     AND DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE NOT IN (5)
+                    AND DOA_ENROLLMENT_PAYMENT.IS_IMPORTED = 0
                     AND DOA_ENROLLMENT_MASTER.PK_LOCATION IN (" . $DEFAULT_LOCATION_ID . ")
                     AND DOA_ENROLLMENT_PAYMENT.PAYMENT_DATE BETWEEN '" . date('Y-m-d', strtotime($from_date)) . "' AND '" . date('Y-m-d', strtotime($to_date)) . "'
 
@@ -1100,8 +1102,8 @@ if (!empty($_GET['generate_pdf']) || !empty($_GET['generate_excel'])) {
                                             </tbody>
                                         </table>
                                         <div>
-                                            I have checked this statement and certify that it is correct and complete. I also certify that none of the above listed enrollments or payments resulted in violation of the Arthur Murray International Inc. dollar limitation policy or limitations set by other regulatory agencies.<br>
-                                            I further certify that all the above have been enrolled on Arthur Murray International Inc. approved student enrollment agreements.<br><br>
+                                            I have checked this statement and certify that it is correct and complete. I also certify that none of the above listed enrollments or payments resulted in violation of the <?= $business_name ?> dollar limitation policy or limitations set by other regulatory agencies.<br>
+                                            I further certify that all the above have been enrolled on <?= $business_name ?> approved student enrollment agreements.<br><br>
                                             Prepared by : ............................ Title : ............................ Date : ............................ Signed franchisee ............................
                                         </div>
                                     </div>

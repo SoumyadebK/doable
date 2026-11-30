@@ -122,7 +122,8 @@ $regular_data_query = "SELECT
                             SELECT PK_ENROLLMENT_MASTER, SUM(AMOUNT) AS total_paid_amount
                             FROM DOA_ENROLLMENT_PAYMENT
                             WHERE IS_REFUNDED = 0 AND (TYPE = 'Payment' || TYPE = 'Adjustment') 
-                            AND PK_PAYMENT_TYPE NOT IN (5) 
+                            AND PK_PAYMENT_TYPE NOT IN (5)
+                            AND IS_IMPORTED = 0 
                             AND PAYMENT_DATE BETWEEN %s
                             GROUP BY PK_ENROLLMENT_MASTER
                         ) AS total_payment 
@@ -158,6 +159,7 @@ $misc_data_query = "SELECT
                             FROM DOA_ENROLLMENT_PAYMENT
                             WHERE IS_REFUNDED = 0 AND (TYPE = 'Payment' || TYPE = 'Adjustment') 
                             AND PK_PAYMENT_TYPE NOT IN (5) 
+                            AND IS_IMPORTED = 0
                             AND PAYMENT_DATE BETWEEN %s
                             GROUP BY PK_ENROLLMENT_MASTER
                         ) AS total_payment 
@@ -177,7 +179,7 @@ if ($type === 'export') {
         $user_data = $db->Execute("SELECT DISTINCT (DOA_USERS.PK_USER), DOA_USERS.FIRST_NAME, DOA_USERS.LAST_NAME, DOA_USERS.USER_NAME, DOA_USERS.EMAIL_ID, DOA_USERS.ACTIVE FROM DOA_USERS LEFT JOIN DOA_USER_ROLES ON DOA_USERS.PK_USER = DOA_USER_ROLES.PK_USER LEFT JOIN DOA_USER_LOCATION ON DOA_USERS.PK_USER = DOA_USER_LOCATION.PK_USER LEFT JOIN DOA_USER_MASTER ON DOA_USERS.PK_USER = DOA_USER_MASTER.PK_USER WHERE DOA_USER_LOCATION.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ") AND DOA_USER_ROLES.PK_ROLES = 5 AND DOA_USERS.ACTIVE = 1 AND DOA_USERS.IS_DELETED = 0 AND DOA_USERS.PK_ACCOUNT_MASTER = " . $_SESSION['PK_ACCOUNT_MASTER']);
 
         $regular_data = $db_account->Execute(sprintf($regular_data_query, $weekly_date_condition));
-        $other_payment_data = $db_account->Execute("SELECT SUM(DOA_ENROLLMENT_PAYMENT.AMOUNT) AS OTHER_TOTAL FROM DOA_ENROLLMENT_PAYMENT WHERE PK_ENROLLMENT_MASTER = 0 AND DOA_ENROLLMENT_PAYMENT.IS_REFUNDED = 0 AND (DOA_ENROLLMENT_PAYMENT.TYPE = 'Payment' || DOA_ENROLLMENT_PAYMENT.TYPE = 'Adjustment') AND DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE NOT IN (5) AND DOA_ENROLLMENT_PAYMENT.PAYMENT_DATE BETWEEN $weekly_date_condition");
+        $other_payment_data = $db_account->Execute("SELECT SUM(DOA_ENROLLMENT_PAYMENT.AMOUNT) AS OTHER_TOTAL FROM DOA_ENROLLMENT_PAYMENT WHERE PK_ENROLLMENT_MASTER = 0 AND DOA_ENROLLMENT_PAYMENT.IS_REFUNDED = 0 AND (DOA_ENROLLMENT_PAYMENT.TYPE = 'Payment' || DOA_ENROLLMENT_PAYMENT.TYPE = 'Adjustment') AND DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE NOT IN (5) AND DOA_ENROLLMENT_PAYMENT.IS_IMPORTED = 0 AND DOA_ENROLLMENT_PAYMENT.PAYMENT_DATE BETWEEN $weekly_date_condition");
         $misc_data = $db_account->Execute(sprintf($misc_data_query, $weekly_date_condition));
 
         $regular_cash = $regular_data->fields['REGULAR_TOTAL'] > 0 ? number_format($regular_data->fields['REGULAR_TOTAL'] + $other_payment_data->fields['OTHER_TOTAL'], 2) : '0.00';
@@ -640,7 +642,7 @@ function firstSundayOfYear($year)
                                                 <tr>
                                                     <?php
                                                     $regular_data = $db_account->Execute(sprintf($regular_data_query, $weekly_date_condition));
-                                                    $other_payment_data = $db_account->Execute("SELECT SUM(DOA_ENROLLMENT_PAYMENT.AMOUNT) AS OTHER_TOTAL FROM DOA_ENROLLMENT_PAYMENT WHERE PK_ENROLLMENT_MASTER = 0 AND DOA_ENROLLMENT_PAYMENT.IS_REFUNDED = 0 AND (DOA_ENROLLMENT_PAYMENT.TYPE = 'Payment' || DOA_ENROLLMENT_PAYMENT.TYPE = 'Adjustment') AND DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE NOT IN (5) AND DOA_ENROLLMENT_PAYMENT.PAYMENT_DATE BETWEEN $weekly_date_condition");
+                                                    $other_payment_data = $db_account->Execute("SELECT SUM(DOA_ENROLLMENT_PAYMENT.AMOUNT) AS OTHER_TOTAL FROM DOA_ENROLLMENT_PAYMENT WHERE PK_ENROLLMENT_MASTER = 0 AND DOA_ENROLLMENT_PAYMENT.IS_REFUNDED = 0 AND (DOA_ENROLLMENT_PAYMENT.TYPE = 'Payment' || DOA_ENROLLMENT_PAYMENT.TYPE = 'Adjustment') AND DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE NOT IN (5) AND DOA_ENROLLMENT_PAYMENT.IS_IMPORTED = 0 AND DOA_ENROLLMENT_PAYMENT.PAYMENT_DATE BETWEEN $weekly_date_condition");
                                                     $misc_data = $db_account->Execute(sprintf($misc_data_query, $weekly_date_condition));
                                                     ?>
                                                     <th style="width:25%; text-align: center; vertical-align:auto; font-weight: bold">Week</th>
@@ -1318,6 +1320,7 @@ WHERE dam.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
             WHERE em.PK_LOCATION IN (" . $location_id . ")
             AND sc.IS_GROUP = 0
             AND em.PK_ENROLLMENT_TYPE = " . $type_id . "
+            AND em.IS_IMPORTED = 0
             AND em.ENROLLMENT_DATE BETWEEN " . $date_condition . "
             " . $billing_where . "
             GROUP BY em.PK_ENROLLMENT_MASTER, em.ENROLLMENT_DATE
@@ -1371,6 +1374,7 @@ WHERE dam.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
             WHERE em.PK_LOCATION IN (" . $location_id . ")
             AND sc.IS_GROUP = 0
             AND em.MISC_ID LIKE '%MISC%'
+            AND em.IS_IMPORTED = 0
             AND em.ENROLLMENT_DATE BETWEEN " . $date_condition . "
             GROUP BY em.PK_ENROLLMENT_MASTER, em.ENROLLMENT_DATE
             ORDER BY em.ENROLLMENT_DATE DESC
