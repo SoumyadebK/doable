@@ -1,0 +1,8 @@
+CLIENT_ID,Enrollment Name,Due Date,Amount,Auto Pay,Note
+11111,Bronze Program,01-12-2026,5000,Y,Weekly plan: 3 x 200.00 + last 150.00 = open balance 750.00
+11111,Bronze Program,08-12-2026,50,Y,
+11111,Bronze Program,15-12-2026,50,Y,
+11111,Bronze Program,22-12-2026,20.5,Y,Last payment is smaller
+22222,Silver Program,04-12-2026,339,N,Every 2 weeks: 3 x 339.00 = open balance 1017.00 (tax included)
+22222,Silver Program,18-12-2026,339,N,
+22222,Silver Program,01-01-2027,339,N,
