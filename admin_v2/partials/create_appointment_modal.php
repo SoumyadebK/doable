@@ -1191,6 +1191,27 @@ if ($location_operational_hour->RecordCount() > 0) {
             return false;
         }
 
+        // Appointment form needs a selected slot
+        if (form_name === 'create_appointment_form') {
+            let start_time = $.trim(form.find('input[name="START_TIME"]').val());
+            let end_time = $.trim(form.find('input[name="END_TIME"]').val());
+
+            if (!start_time || !end_time) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Pick a time, this time overlaps another lesson of this teacher.',
+                    confirmButtonText: 'OK'
+                });
+                // alert('Please select a time slot before saving.');
+                // Optionally scroll to the slots
+                form.find('.slot_div')[0]?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+                return false;
+            }
+        }
+
         form.submit();
     }
 
