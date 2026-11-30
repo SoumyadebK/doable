@@ -72,6 +72,26 @@ while (!$lpQuery->EOF) {
 }
 $lastProviders = array_unique($lastProviders);
 sort($lastProviders);
+
+// FIX #2: Fetch distinct lesson types (service codes) for the new Lesson Type filter
+$lessonTypes = [];
+$ltQuery = $db_account->Execute("SELECT DISTINCT DOA_SERVICE_CODE.SERVICE_CODE 
+    FROM DOA_ENROLLMENT_SERVICE 
+    JOIN DOA_SERVICE_CODE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE 
+    JOIN DOA_SERVICE_MASTER ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_MASTER = DOA_SERVICE_MASTER.PK_SERVICE_MASTER 
+    JOIN DOA_ENROLLMENT_MASTER ON DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER 
+    WHERE DOA_ENROLLMENT_MASTER.STATUS = 'A' 
+      AND DOA_ENROLLMENT_MASTER.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ") 
+      AND DOA_SERVICE_CODE.IS_GROUP = 0 
+      AND DOA_SERVICE_MASTER.PK_SERVICE_CLASS != 5 
+      AND DOA_SERVICE_CODE.SERVICE_CODE IS NOT NULL 
+      AND DOA_SERVICE_CODE.SERVICE_CODE != ''");
+while (!$ltQuery->EOF) {
+    $lessonTypes[] = $ltQuery->fields['SERVICE_CODE'];
+    $ltQuery->MoveNext();
+}
+$lessonTypes = array_unique($lessonTypes);
+sort($lessonTypes);
 ?>
 
 <!DOCTYPE html>
@@ -259,6 +279,17 @@ sort($lastProviders);
                                         <span class="filter-count" id="filter-count"></span>
                                     </div>
                                     <div class="filter-group">
+                                        <label>Lesson Type:</label>
+                                        <div>
+                                            <select id="filter-lesson-type">
+                                                <option value="">All Types</option>
+                                                <?php foreach ($lessonTypes as $lt): ?>
+                                                    <option value="<?= htmlspecialchars($lt) ?>"><?= htmlspecialchars($lt) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="filter-group">
                                         <label>Service Provider:</label>
                                         <div>
                                             <select id="filter-service-provider">
@@ -300,11 +331,12 @@ sort($lastProviders);
                                     <table id="myTable" class="table table-bordered" data-page-length='50'>
                                         <thead>
                                             <tr>
-                                                <th style="width:50%; text-align: center; vertical-align:auto; font-weight: bold" colspan="7"><?= ($account_data->fields['FRANCHISE'] == 1) ? 'Franchisee: ' : '' ?><?= " (" . $concatenatedResults . ")" ?></th>
+                                                <th style="width:50%; text-align: center; vertical-align:auto; font-weight: bold" colspan="8"><?= ($account_data->fields['FRANCHISE'] == 1) ? 'Franchisee: ' : '' ?><?= " (" . $concatenatedResults . ")" ?></th>
                                             </tr>
                                             <tr>
                                                 <th style="text-align: center;">Customer Name</th>
                                                 <th style="text-align: center;">Enrollment Name / Number</th>
+                                                <th style="text-align: center;">Service Type</th>
                                                 <th style="text-align: center;">Total</th>
                                                 <th style="text-align: center;">Session Left</th>
                                                 <th style="text-align: center;">Service Provider</th>
@@ -323,7 +355,8 @@ sort($lastProviders);
                                                                             DOA_ENROLLMENT_SERVICE.NUMBER_OF_SESSION,
                                                                             CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS CUSTOMER_NAME,
                                                                             DOA_ENROLLMENT_MASTER.ENROLLMENT_NAME,
-                                                                            DOA_ENROLLMENT_MASTER.ENROLLMENT_ID
+                                                                            DOA_ENROLLMENT_MASTER.ENROLLMENT_ID,
+                                                                            DOA_SERVICE_CODE.SERVICE_CODE
                                                                         FROM DOA_ENROLLMENT_SERVICE 
                                                                         LEFT JOIN DOA_ENROLLMENT_MASTER ON DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER 
                                                                         JOIN DOA_SERVICE_CODE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE 
@@ -360,7 +393,19 @@ sort($lastProviders);
                                             ?>
                                                         <tr>
                                                             <td style="text-align: center;"><?= htmlspecialchars($row->fields['CUSTOMER_NAME']) ?></td>
-                                                            <td style="text-align: center;"><?= htmlspecialchars($row->fields['ENROLLMENT_NAME'] . " / " . $row->fields['ENROLLMENT_ID']) ?></td>
+                                                            <td style="text-align: center;">
+                                                                <?php
+                                                                $enrollmentName = trim($row->fields['ENROLLMENT_NAME']);
+                                                                $enrollmentId = trim($row->fields['ENROLLMENT_ID']);
+
+                                                                if ($enrollmentName !== '') {
+                                                                    echo htmlspecialchars($enrollmentName . " / " . $enrollmentId);
+                                                                } else {
+                                                                    echo htmlspecialchars($enrollmentId);
+                                                                }
+                                                                ?>
+                                                            </td>
+                                                            <td style="text-align: center;" class="lesson-type-col"><?= htmlspecialchars($row->fields['SERVICE_CODE']) ?></td>
                                                             <td style="text-align: center;"><?= $row->fields['NUMBER_OF_SESSION'] ?></td>
                                                             <td style="text-align: center;"><?= $row->fields['NUMBER_OF_SESSION'] - $NUMBER_OF_SESSION ?></td>
                                                             <td style="text-align: center;" class="service-provider-col"><?= htmlspecialchars($serviceProvider) ?></td>
@@ -375,7 +420,7 @@ sort($lastProviders);
                                             }
 
                                             if ($displayedCount == 0) {
-                                                echo '<tr><td colspan="7" style="text-align: center;">No records found</td></tr>';
+                                                echo '<tr><td colspan="8" style="text-align: center;">No records found</td></tr>';
                                             }
                                             ?>
                                         </tbody>
@@ -415,10 +460,10 @@ sort($lastProviders);
             }
 
             function updateFilterCount() {
-                var visibleCount = $('#report-body tr:visible').length;
-                var totalCount = $('#report-body tr').length;
+                var visibleCount = $('#report-body tr:visible').not('.no-records-row').length;
+                var totalCount = $('#report-body tr').not('.no-records-row').length;
 
-                // Check if there's a "no records" row
+                // Check if there's a "no records" row (original empty state)
                 if ($('#report-body tr:first td:first').text() === 'No records found') {
                     $('#filter-count').text('');
                     return;
@@ -434,6 +479,7 @@ sort($lastProviders);
             }
 
             function applyFilters() {
+                var lessonType = $('#filter-lesson-type').val();
                 var serviceProvider = $('#filter-service-provider').val();
                 var dateFrom = $('#date-from').val();
                 var dateTo = $('#date-to').val();
@@ -448,22 +494,30 @@ sort($lastProviders);
                     var $row = $(this);
                     var show = true;
 
-                    // Check if it's the "no records" row
-                    if ($row.find('td:first').text() === 'No records found') {
+                    // Skip the "no records" row
+                    if ($row.find('td:first').text() === 'No records found' || $row.hasClass('no-records-row')) {
                         return;
                     }
 
-                    // Filter by Service Provider (5th column - index 4)
+                    // FIX #2: Filter by Lesson Type (3rd column - index 2)
+                    if (show && lessonType !== "") {
+                        var ltText = $row.find('td:eq(2)').text().trim();
+                        if (ltText !== lessonType) {
+                            show = false;
+                        }
+                    }
+
+                    // Filter by Service Provider (6th column - index 5)
                     if (show && serviceProvider !== "") {
-                        var spText = $row.find('td:eq(4)').text().trim();
+                        var spText = $row.find('td:eq(5)').text().trim();
                         if (spText !== serviceProvider) {
                             show = false;
                         }
                     }
 
-                    // Filter by Last Appointment Date Range (6th column - index 5)
+                    // Filter by Last Appointment Date Range (7th column - index 6)
                     if (show && (dateFrom !== "" || dateTo !== "")) {
-                        var dateText = $row.find('td:eq(5)').text().trim();
+                        var dateText = $row.find('td:eq(6)').text().trim();
                         var rowDate = parseDate(dateText);
 
                         if (rowDate) {
@@ -481,9 +535,9 @@ sort($lastProviders);
                         }
                     }
 
-                    // Filter by Last Appointment Provider (7th column - index 6)
+                    // Filter by Last Appointment Provider (8th column - index 7)
                     if (show && lastProvider !== "") {
-                        var lpText = $row.find('td:eq(6)').text().trim();
+                        var lpText = $row.find('td:eq(7)').text().trim();
                         if (lpText !== lastProvider) {
                             show = false;
                         }
@@ -500,7 +554,7 @@ sort($lastProviders);
                 // Show/hide the "no records" message if needed
                 if (visibleCount === 0 && $('#report-body tr:first td:first').text() !== 'No records found') {
                     if ($('#report-body tr.no-records-row').length === 0) {
-                        $('#report-body').append('<tr class="no-records-row"><td colspan="7" style="text-align: center; padding: 20px;">No records match your filters</td></tr>');
+                        $('#report-body').append('<tr class="no-records-row"><td colspan="8" style="text-align: center; padding: 20px;">No records match your filters</td></tr>');
                     }
                 } else {
                     $('.no-records-row').remove();
@@ -510,6 +564,10 @@ sort($lastProviders);
             }
 
             // Bind filter events
+            $('#filter-lesson-type').on('change', function() {
+                applyFilters();
+            });
+
             $('#filter-service-provider').on('change', function() {
                 applyFilters();
             });
@@ -520,6 +578,7 @@ sort($lastProviders);
 
             // Clear filters
             $('#clear-filters').on('click', function() {
+                $('#filter-lesson-type').val('');
                 $('#filter-service-provider').val('');
                 $('#date-from').val('');
                 $('#date-to').val('');

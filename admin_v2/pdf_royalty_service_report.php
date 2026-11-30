@@ -40,7 +40,6 @@ if ($week_number === '' && !empty($from_date)) {
 }
 $YEAR = date('Y', strtotime($from_date));
 
-// FIX #2: removed IS_REFUNDED = 0 to match the view query exactly
 $PAYMENT_QUERY = "SELECT
                     DOA_ENROLLMENT_PAYMENT.PK_ENROLLMENT_PAYMENT,
                     DOA_ENROLLMENT_PAYMENT.AMOUNT,
@@ -397,7 +396,7 @@ foreach ($resultsArray as $key => $result) {
                                         <td><?= $student_name ?></td>
                                         <td><?= $payment_type ?></td>
                                         <td><?= $payment_data->fields['CLOSER_FIRST_NAME'] . " " . $payment_data->fields['CLOSER_LAST_NAME'] ?></td>
-                                        <td><?= $teacher_data->fields['TEACHER_NAME'] ?></td>
+                                        <td><?= $teacher_data && $teacher_data->RecordCount() > 0 ? $teacher_data->fields['TEACHER_NAME'] : '' ?></td>
                                         <td>
                                             <?php
                                             if ($payment_data->fields['TYPE'] == 'Gift Certificate') {
