@@ -20,7 +20,10 @@ function getTimeSlot($interval, $start_time, $end_time, $LOCATION_OPEN_TIME, $LO
         $ts = strtotime((string) $t);
         return ((int) date('G', $ts)) * 60 + (int) date('i', $ts);
     };
-    $fmt = fn(int $m): string => sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
+
+    $fmt = function (int $m): string {
+        return sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
+    };
 
     $start = $toMinutes($start_time);
     $open  = $toMinutes($LOCATION_OPEN_TIME);
@@ -113,6 +116,7 @@ function getAvailableSlots($db_account, $provider_id, $location_id, $date, $slot
         LEFT JOIN DOA_SPECIAL_APPOINTMENT_USER sau
             ON sa.PK_SPECIAL_APPOINTMENT = sau.PK_SPECIAL_APPOINTMENT
         WHERE sa.PK_LOCATION = $location_id
+            AND sa.ALL_DAY = 0
             AND sa.PK_APPOINTMENT_STATUS != 6
             AND sau.PK_USER = $provider_id
             AND sa.DATE = '$date'
@@ -182,6 +186,7 @@ function getShortDayName($dayNumber)
     return $days[$dayNumber] ?? null;
 }
 
+$disabled = '';
 $is_slot_selected = 0;
 if (empty($_POST['slot_time'])) {
     $is_disable = 0;
@@ -205,7 +210,7 @@ if (empty($_POST['slot_time'])) {
         $j++;
     }
 
-    $booked_special_appt_data = $db_account->Execute("SELECT DOA_SPECIAL_APPOINTMENT.START_TIME, DOA_SPECIAL_APPOINTMENT.END_TIME FROM DOA_SPECIAL_APPOINTMENT LEFT JOIN DOA_SPECIAL_APPOINTMENT_USER ON DOA_SPECIAL_APPOINTMENT.PK_SPECIAL_APPOINTMENT = DOA_SPECIAL_APPOINTMENT_USER.PK_SPECIAL_APPOINTMENT WHERE DOA_SPECIAL_APPOINTMENT.PK_LOCATION = '$PK_LOCATION' AND DOA_SPECIAL_APPOINTMENT.PK_APPOINTMENT_STATUS != 6 AND DOA_SPECIAL_APPOINTMENT_USER.PK_USER = " . $SERVICE_PROVIDER_ID . " AND DOA_SPECIAL_APPOINTMENT.DATE = " . "'" . $date . "'");
+    $booked_special_appt_data = $db_account->Execute("SELECT DOA_SPECIAL_APPOINTMENT.START_TIME, DOA_SPECIAL_APPOINTMENT.END_TIME FROM DOA_SPECIAL_APPOINTMENT LEFT JOIN DOA_SPECIAL_APPOINTMENT_USER ON DOA_SPECIAL_APPOINTMENT.PK_SPECIAL_APPOINTMENT = DOA_SPECIAL_APPOINTMENT_USER.PK_SPECIAL_APPOINTMENT WHERE DOA_SPECIAL_APPOINTMENT.ALL_DAY = 0 AND DOA_SPECIAL_APPOINTMENT.PK_LOCATION = '$PK_LOCATION' AND DOA_SPECIAL_APPOINTMENT.PK_APPOINTMENT_STATUS != 6 AND DOA_SPECIAL_APPOINTMENT_USER.PK_USER = " . $SERVICE_PROVIDER_ID . " AND DOA_SPECIAL_APPOINTMENT.DATE = " . "'" . $date . "'");
     while (!$booked_special_appt_data->EOF) {
         $booked_slot_array[$j]['START_TIME'] = $booked_special_appt_data->fields['START_TIME'];
         $booked_slot_array[$j]['END_TIME'] = $booked_special_appt_data->fields['END_TIME'];
