@@ -105,6 +105,7 @@ function getEnrollmentPayments($db_account, $enrollment_id, $payment_date_condit
         WHERE DOA_ENROLLMENT_PAYMENT.PK_ENROLLMENT_MASTER = " . $enrollment_id . "
             AND DOA_ENROLLMENT_PAYMENT.IS_REFUNDED = 0
             AND DOA_ENROLLMENT_PAYMENT.TYPE != 'Refund'
+            AND DOA_ENROLLMENT_PAYMENT.IS_IMPORTED = 0
             " . $payment_date_condition . "
         ORDER BY DOA_ENROLLMENT_PAYMENT.PAYMENT_DATE ASC
     ");
@@ -150,6 +151,7 @@ function getEnrollmentsByType($db_account, $type_id, $date_condition, $location_
         WHERE em.PK_LOCATION IN (" . $location_id . ")
             AND em.PK_ENROLLMENT_TYPE = " . $type_id . "
             AND em.ENROLLMENT_ID NOT LIKE '%MISC%'
+            AND (em.IS_IMPORTED = 0 OR em.IS_IMPORTED IS NULL)
             AND sc.IS_GROUP = 0
             " . $date_condition . "
         GROUP BY em.PK_ENROLLMENT_MASTER

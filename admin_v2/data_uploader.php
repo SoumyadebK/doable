@@ -801,6 +801,7 @@ function handleCustomerEnrollmentsUpload()
                 $ENROLLMENT_DATA['STATUS']           = "CO";
                 $ENROLLMENT_DATA['ENROLLMENT_DATE']  = date("Y-m-d");
                 $ENROLLMENT_DATA['EXPIRY_DATE']      = date("Y-m-d", strtotime("+1 year"));
+                $ENROLLMENT_DATA['IS_IMPORTED']      = 1;
                 $ENROLLMENT_DATA['CREATED_BY']       = $_SESSION['PK_USER'];
                 $ENROLLMENT_DATA['CREATED_ON']       = date("Y-m-d H:i");
                 db_perform_account('DOA_ENROLLMENT_MASTER', $ENROLLMENT_DATA, 'insert');
@@ -812,6 +813,8 @@ function handleCustomerEnrollmentsUpload()
                     'BILLING_DATE'         => date('Y-m-d'),
                     'ACTUAL_AMOUNT'        => $TOTAL_COST,
                     'DISCOUNT'             => 0,
+                    'SUB_TOTAL'            => $TOTAL_COST, // Added: Required NOT NULL column
+                    'SALES_TAX'            => 0,           // Added: Force Tax to 0
                     'DOWN_PAYMENT'         => 0,
                     'BALANCE_PAYABLE'      => 0,
                     'TOTAL_AMOUNT'         => $TOTAL_COST,
@@ -886,92 +889,9 @@ function handleCustomerEnrollmentsUpload()
                     'PAYMENT_DATE'          => date('Y-m-d'),
                     'PAYMENT_INFO'          => '',
                     'PAYMENT_STATUS'        => 'Success',
+                    'IS_IMPORTED'           => 1, // ADDED FLAG
                 ];
                 db_perform_account('DOA_ENROLLMENT_PAYMENT', $ENROLLMENT_PAYMENT_DATA, 'insert');
-
-                // Completed appointments for "Used" count (record-only history)
-                // if ($PK_SCHEDULING_CODE_DEFAULT > 0) {
-
-                //     $used_buckets = [
-                //         ['count' => $priv_completed,  'code' => 'PRI'],
-                //         ['count' => $grp_completed,   'code' => 'GRP'],
-                //         ['count' => $party_completed, 'code' => 'Pty'],
-                //         ['count' => $coach_completed, 'code' => 'CCH'],
-                //     ];
-
-                //     $history_date = $ENROLLMENT_DATA['ENROLLMENT_DATE'];
-
-                //     foreach ($used_buckets as $bucket) {
-                //         if ($bucket['count'] <= 0) continue;
-
-                //         $svc_info = $findServiceInLocation($db_account, $PK_LOCATION, $bucket['code'], false);
-                //         if (!$svc_info || $svc_info->RecordCount() == 0) continue;
-
-                //         $PK_SVC_MASTER = $svc_info->fields['PK_SERVICE_MASTER'];
-                //         $PK_SVC_CODE   = $svc_info->fields['PK_SERVICE_CODE'];
-                //         $IS_GROUP_SVC  = (int)$svc_info->fields['IS_GROUP'];
-
-                //         $enr_svc_row = $db_account->Execute("SELECT PK_ENROLLMENT_SERVICE
-                //                              FROM DOA_ENROLLMENT_SERVICE
-                //                              WHERE PK_ENROLLMENT_MASTER = " . intval($PK_ENROLLMENT_MASTER) . "
-                //                                AND PK_SERVICE_MASTER = " . intval($PK_SVC_MASTER) . "
-                //                              LIMIT 1");
-                //         if (!$enr_svc_row || $enr_svc_row->RecordCount() == 0) continue;
-                //         $ENR_SVC_PK = $enr_svc_row->fields['PK_ENROLLMENT_SERVICE'];
-
-                //         for ($u = 0; $u < (int)$bucket['count']; $u++) {
-
-                //             $APPT = [
-                //                 'PK_ENROLLMENT_MASTER'  => $PK_ENROLLMENT_MASTER,
-                //                 'PK_ENROLLMENT_SERVICE' => $ENR_SVC_PK,
-                //                 'PK_SERVICE_MASTER'     => $PK_SVC_MASTER,
-                //                 'PK_SERVICE_CODE'       => $PK_SVC_CODE,
-                //                 'PK_SCHEDULING_CODE'    => $PK_SCHEDULING_CODE_DEFAULT,
-                //                 'PK_LOCATION'           => $PK_LOCATION,
-                //                 'APPOINTMENT_TYPE'      => 'RECORD_ONLY',
-                //                 'COMMENT'               => 'Imported from Mindbody, lesson history',
-                //                 'INTERNAL_COMMENT'      => 'Imported from Mindbody, lesson history',
-                //                 'DATE'                  => $history_date,
-                //                 'START_TIME'            => '09:00:00',
-                //                 'END_TIME'              => '10:00:00',
-                //                 'PK_APPOINTMENT_STATUS' => 2,
-                //                 'ACTIVE'                => 1,
-                //                 'STATUS'                => 'A',
-                //                 'IS_CHARGED'            => 1,
-                //                 'IS_PAID'               => 1,
-                //                 'SERIAL_NUMBER'         => 0,
-                //                 'STANDING_ID'           => 0,
-                //                 'GROUP_NAME'            => null,
-                //                 'NO_SHOW'               => null,
-                //                 'CREATED_BY'            => $_SESSION['PK_USER'],
-                //                 'CREATED_ON'            => date('Y-m-d H:i'),
-                //             ];
-
-                //             db_perform_account('DOA_APPOINTMENT_MASTER', $APPT, 'insert');
-                //             $PK_APPT = $db_account->insert_ID();
-
-                //             if ($PK_APPT) {
-                //                 $APPT_CUST = [
-                //                     'PK_APPOINTMENT_MASTER' => $PK_APPT,
-                //                     'PK_USER_MASTER'        => $PK_USER_MASTER,
-                //                     'IS_PARTNER'            => 0,
-                //                 ];
-                //                 db_perform_account('DOA_APPOINTMENT_CUSTOMER', $APPT_CUST, 'insert');
-
-                //                 if ($IS_GROUP_SVC == 1) {
-                //                     $APPT_ENR = [
-                //                         'PK_APPOINTMENT_MASTER' => $PK_APPT,
-                //                         'PK_USER_MASTER'        => $PK_USER_MASTER,
-                //                         'PK_ENROLLMENT_MASTER'  => $PK_ENROLLMENT_MASTER,
-                //                         'PK_ENROLLMENT_SERVICE' => $ENR_SVC_PK,
-                //                         'IS_CHARGED'            => 1,
-                //                     ];
-                //                     db_perform_account('DOA_APPOINTMENT_ENROLLMENT', $APPT_ENR, 'insert');
-                //                 }
-                //             }
-                //         }
-                //     }
-                // }
 
                 $row_created_enrollment = true;
                 $rows_created++;
@@ -1133,6 +1053,7 @@ function handleCustomerEnrollmentsUpload()
                 $ENROLLMENT_DATA['STATUS']           = "A";
                 $ENROLLMENT_DATA['ENROLLMENT_DATE']  = date("Y-m-d");
                 $ENROLLMENT_DATA['EXPIRY_DATE']      = $package_expiry_date; // <-- Now using the CSV date
+                $ENROLLMENT_DATA['IS_IMPORTED']      = 1;
                 $ENROLLMENT_DATA['CREATED_BY']       = $_SESSION['PK_USER'];
                 $ENROLLMENT_DATA['CREATED_ON']       = date("Y-m-d H:i");
                 db_perform_account('DOA_ENROLLMENT_MASTER', $ENROLLMENT_DATA, 'insert');
@@ -1144,6 +1065,8 @@ function handleCustomerEnrollmentsUpload()
                     'BILLING_DATE'         => date('Y-m-d'),
                     'ACTUAL_AMOUNT'        => $TOTAL_COST,
                     'DISCOUNT'             => 0,
+                    'SUB_TOTAL'            => $TOTAL_COST, // Added: Required NOT NULL column
+                    'SALES_TAX'            => 0,           // Added: Force Tax to 0
                     'DOWN_PAYMENT'         => 0,
                     'BALANCE_PAYABLE'      => $TOTAL_REMAINING,
                     'TOTAL_AMOUNT'         => $TOTAL_COST,
@@ -1215,6 +1138,7 @@ function handleCustomerEnrollmentsUpload()
                         'PAYMENT_DATE'          => date('Y-m-d'),
                         'PAYMENT_INFO'          => '',
                         'PAYMENT_STATUS'        => 'Success',
+                        'IS_IMPORTED'           => 1, // ADDED FLAG
                     ];
                     db_perform_account('DOA_ENROLLMENT_PAYMENT', $ENROLLMENT_PAYMENT_DATA, 'insert');
                 }
@@ -1440,6 +1364,7 @@ function handleCustomerEnrollmentsUpload()
                 $ENROLLMENT_DATA['COMPLETED_DATE']       = null;
                 $ENROLLMENT_DATA['ENROLLMENT_DATE']      = date('Y-m-d');
                 $ENROLLMENT_DATA['EXPIRY_DATE']          = date('Y-m-d', strtotime('+1 month'));
+                $ENROLLMENT_DATA['IS_IMPORTED']          = 1;
                 $ENROLLMENT_DATA['CREATED_BY']           = $_SESSION['PK_USER'];
                 $ENROLLMENT_DATA['CREATED_ON']           = date('Y-m-d H:i');
                 $ENROLLMENT_DATA['PK_ENROLLMENT_TYPE']   = 5;
@@ -1453,6 +1378,8 @@ function handleCustomerEnrollmentsUpload()
                     'BILLING_DATE'         => date('Y-m-d'),
                     'ACTUAL_AMOUNT'        => $misc_amount,
                     'DISCOUNT'             => 0,
+                    'SUB_TOTAL'            => $misc_amount, // Added: Required NOT NULL column
+                    'SALES_TAX'            => 0,            // Added: Force Tax to 0
                     'DOWN_PAYMENT'         => 0,
                     'BALANCE_PAYABLE'      => $misc_amount,
                     'TOTAL_AMOUNT'         => $misc_amount,
@@ -1665,22 +1592,35 @@ function handlePaymentScheduleUpload()
         return;
     }
 
-    $results = uploadPaymentSchedule($db, $db_account, $PK_LOCATION, $rows);
+    $results  = uploadPaymentSchedule($db, $db_account, $PK_LOCATION, $rows);
 
-    $loaded    = [];
-    $rejected  = [];
+    $loaded           = [];
+    $rejected         = [];
+    $missingCardCount = 0;
+
     foreach ($results as $r) {
-        if ($r['ok']) $loaded[] = $r['message'];
-        else          $rejected[] = $r['message'];
+        if ($r['ok']) {
+            $loaded[] = $r['message'];
+            if (!empty($r['needs_card'])) $missingCardCount++;
+        } else {
+            $rejected[] = $r['message'];
+        }
     }
 
-    $msg_parts = ["Payment Schedule processed. Enrollments loaded: " . count($loaded) . ", rejected: " . count($rejected) . "."];
+    $msg_parts = ["Payment Schedule processed. Enrollments loaded: " . count($loaded)
+        . ", rejected: " . count($rejected) . "."];
+
+    if ($missingCardCount > 0) {
+        $msg_parts[] = "<br><br><b>{$missingCardCount} enrollment(s) need a card before auto pay can be turned on.</b>";
+    }
+
     if (!empty($loaded)) {
         $msg_parts[] = "<br><br><b>Loaded:</b><br>• " . implode('<br>• ', array_map('htmlspecialchars', $loaded));
     }
     if (!empty($rejected)) {
         $msg_parts[] = "<br><br><b>Rejected (not loaded):</b><br>• " . implode('<br>• ', array_map('htmlspecialchars', $rejected));
     }
+
     $upload_success = implode('', $msg_parts);
 }
 
@@ -1688,7 +1628,7 @@ function resolveEnrollmentForSchedule($db, $db_account, $PK_ACCOUNT_MASTER, $PK_
 {
     $CLIENT_ID_INT = (int)$CLIENT_ID;
     if ($CLIENT_ID_INT <= 0) {
-        return [false, "CLIENT_ID '{$CLIENT_ID}' is not a valid numeric ID"];
+        return [false, "CLIENT_ID '{$CLIENT_ID}' is not a valid numeric ID", null];
     }
 
     // 1. Master DB: find user matching this UNIQUE_ID and PRIMARY_LOCATION_ID
@@ -1703,8 +1643,10 @@ function resolveEnrollmentForSchedule($db, $db_account, $PK_ACCOUNT_MASTER, $PK_
     ");
 
     if (!$um || $um->RecordCount() == 0) {
-        return [false, "CLIENT_ID {$CLIENT_ID} not found (no user profile for UNIQUE_ID {$CLIENT_ID_INT} at location {$PK_LOCATION})"];
+        return [false, "CLIENT_ID {$CLIENT_ID} not found (no user profile for UNIQUE_ID {$CLIENT_ID_INT} at location {$PK_LOCATION})", null];
     }
+
+    $PK_USER        = (int)$um->fields['PK_USER'];          // <-- needed for card lookup
     $PK_USER_MASTER = (int)$um->fields['PK_USER_MASTER'];
 
     // 2. Account DB: find active enrollment by name
@@ -1720,10 +1662,14 @@ function resolveEnrollmentForSchedule($db, $db_account, $PK_ACCOUNT_MASTER, $PK_
     ");
 
     if (!$enr || $enr->RecordCount() == 0) {
-        return [false, "Enrollment '{$ENROLLMENT_NAME}' not found for CLIENT_ID {$CLIENT_ID} at this location"];
+        return [false, "Enrollment '{$ENROLLMENT_NAME}' not found for CLIENT_ID {$CLIENT_ID} at this location", null];
     }
 
-    return [true, (int)$enr->fields['PK_ENROLLMENT_MASTER']];
+    // Return enrollment + PK_USER (for card lookup) + PK_USER_MASTER (for context)
+    return [true, (int)$enr->fields['PK_ENROLLMENT_MASTER'], [
+        'PK_USER'        => $PK_USER,
+        'PK_USER_MASTER' => $PK_USER_MASTER,
+    ]];
 }
 
 function uploadPaymentSchedule($db, $db_account, $PK_LOCATION, array $rows)
@@ -1760,7 +1706,7 @@ function uploadPaymentSchedule($db, $db_account, $PK_LOCATION, array $rows)
         $name       = $g['enrollment'];
         $label      = "Enrollment '{$name}' (client {$client})";
 
-        list($resolved, $payload) = resolveEnrollmentForSchedule(
+        list($resolved, $payload, $ids) = resolveEnrollmentForSchedule(
             $db,
             $db_account,
             $PK_ACCOUNT_MASTER,
@@ -1773,6 +1719,7 @@ function uploadPaymentSchedule($db, $db_account, $PK_LOCATION, array $rows)
             continue;
         }
         $PK_ENROLLMENT_MASTER = $payload;
+        $PK_USER              = $ids['PK_USER'];
 
         $autoPayValues = array_unique($g['auto_pay_set']);
         if (count($autoPayValues) !== 1) {
@@ -1856,6 +1803,8 @@ function uploadPaymentSchedule($db, $db_account, $PK_LOCATION, array $rows)
             'DOWN_PAYMENT'      => 0,
             'BALANCE_PAYABLE'   => $openBalance,
             'TOTAL_AMOUNT'      => $openBalance,
+            'SUB_TOTAL'         => $totalAmount, // Added: Required NOT NULL column
+            'SALES_TAX'         => 0,            // Added: Force Tax to 0
             'PAYMENT_METHOD'    => 'Flexible Payments',
             'NUMBER_OF_PAYMENT' => count($parsedRows),
             'FIRST_DUE_DATE'    => $parsedRows[0]['due_date'],
@@ -1906,12 +1855,35 @@ function uploadPaymentSchedule($db, $db_account, $PK_LOCATION, array $rows)
         }
 
         $ENR_UPDATE = ['ACTIVE_AUTO_PAY' => $ACTIVE_AUTO_PAY];
+        $autoPayStatusMsg = 'auto-pay OFF';
+
         if ($ACTIVE_AUTO_PAY == 1) {
-            $card = function_exists('getCustomerDefaultCard') ? getCustomerDefaultCard($um_user_master ?? 0) : '';
+            // Look up a card on file for this user (DOA_CUSTOMER_PAYMENT_INFO.PK_USER = DOA_USERS.PK_USER)
+            $cardRes = $db_account->Execute("
+                SELECT CUSTOMER_PAYMENT_ID
+                FROM DOA_CUSTOMER_PAYMENT_INFO
+                WHERE PK_USER = " . intval($PK_USER) . "
+                ORDER BY PK_CUSTOMER_PAYMENT_INFO DESC
+                LIMIT 1
+            ");
+            $card = ($cardRes && $cardRes->RecordCount() > 0)
+                ? trim((string)$cardRes->fields['CUSTOMER_PAYMENT_ID'])
+                : '';
+
             if ($card !== '') {
                 $ENR_UPDATE['PAYMENT_METHOD_ID'] = $card;
+                $autoPayStatusMsg = 'auto-pay ON';
+            } else {
+                // No card: do NOT turn the switch on
+                $ENR_UPDATE['ACTIVE_AUTO_PAY']   = 0;
+                $ENR_UPDATE['PAYMENT_METHOD_ID'] = '';
+                $autoPayStatusMsg = 'auto-pay requested, no card on file, switch left OFF';
             }
+        } else {
+            // Explicit N → clear stale method id
+            $ENR_UPDATE['PAYMENT_METHOD_ID'] = '';
         }
+
         db_perform_account(
             'DOA_ENROLLMENT_MASTER',
             $ENR_UPDATE,
@@ -1920,31 +1892,17 @@ function uploadPaymentSchedule($db, $db_account, $PK_LOCATION, array $rows)
         );
 
         $results[] = [
-            'ok'      => true,
-            'message' => $label . ': ' . $inserted . ' payment(s), total ' .
-                number_format($scheduleSum, 2, '.', '') .
-                ', auto-pay ' . ($ACTIVE_AUTO_PAY ? 'ON' : 'OFF'),
+            'ok'        => true,
+            'message'   => $label . ': ' . $inserted . ' payment(s), total ' .
+                number_format($scheduleSum, 2, '.', '') . ', ' . $autoPayStatusMsg,
+            'needs_card' => ($ACTIVE_AUTO_PAY == 1 && $autoPayStatusMsg === 'auto-pay requested, no card on file, switch left OFF'),
         ];
     }
 
     return $results;
 }
 
-/**
- * ================================================================
- * HANDLER: Appointments
- * ================================================================
- */
-/**
- * ================================================================
- * HANDLER: Appointments
- * ================================================================
- */
-/**
- * ================================================================
- * HANDLER: Appointments
- * ================================================================
- */
+
 /**
  * ================================================================
  * HANDLER: Appointments

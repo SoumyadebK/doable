@@ -252,7 +252,8 @@ $row = $db_account->Execute("
                                                     AND DOA_USERS.ACTIVE = 1
                                                     AND DOA_ENROLLMENT_MASTER.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
                                                     AND DOA_ENROLLMENT_MASTER.ENROLLMENT_DATE BETWEEN '" . date('Y-m-d', strtotime($from_date)) . "' 
-                                                        AND '" . date('Y-m-d', strtotime($to_date)) . "'
+                                                    AND '" . date('Y-m-d', strtotime($to_date)) . "'
+                                                    AND DOA_ENROLLMENT_MASTER.IS_IMPORTED = 0
                                                     $service_provider_filter
 
                                                     UNION ALL
@@ -280,7 +281,8 @@ $row = $db_account->Execute("
                                                     AND DOA_USERS.ACTIVE = 1
                                                     AND DOA_ENROLLMENT_MASTER.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
                                                     AND DOA_ENROLLMENT_CANCEL.CANCEL_DATE BETWEEN '" . date('Y-m-d', strtotime($from_date)) . "' 
-                                                        AND '" . date('Y-m-d', strtotime($to_date)) . "'
+                                                    AND '" . date('Y-m-d', strtotime($to_date)) . "'
+                                                    AND DOA_ENROLLMENT_MASTER.IS_IMPORTED = 0
                                                     $service_provider_filter
                                                     GROUP BY 
                                                         DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER,
