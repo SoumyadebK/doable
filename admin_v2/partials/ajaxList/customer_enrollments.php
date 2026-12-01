@@ -298,9 +298,7 @@ while (!$enrollment_data->EOF) {
                     <tr>
                         <th style="text-align: center;">Service Code</th>
                         <th style="text-align: center;">Enrolled</th>
-                        <?php if ($TAX_RATE > 0) { ?>
-                            <th style="text-align: center;">Tax</th>
-                        <?php } ?>
+                        <th style="text-align: center;">Tax</th>
                         <th style="text-align: center;">Used</th>
                         <th style="text-align: center;">Scheduled</th>
                         <th style="text-align: center;">Balance</th>
@@ -392,9 +390,7 @@ while (!$enrollment_data->EOF) {
                             <tr>
                                 <td style="text-align: center;"><span class="badge-service" style="background-color: <?= getServiceCodeColor($serviceCodeData->fields['SERVICE_CODE']) ?>20; color: <?= getServiceCodeColor($serviceCodeData->fields['SERVICE_CODE']) ?>;"><?= $serviceCodeData->fields['SERVICE_CODE'] ?></span></td>
                                 <td style="text-align: center"><?= ($enrollment_data->fields['CHARGE_TYPE'] == 'Membership' && $NUMBER_OF_SESSION <= 0) ? 'XX' : $NUMBER_OF_SESSION ?></td>
-                                <?php if ($TAX_RATE > 0) { ?>
-                                    <td style="text-align: center;"><?= number_format($serviceCodeData->fields['SALES_TAX'], 2) ?></td>
-                                <?php } ?>
+                                <td style="text-align: center;"><?= number_format($serviceCodeData->fields['SALES_TAX'], 2) ?></td>
                                 <td style="text-align: center;"><?= ($enrollment_data->fields['CHARGE_TYPE'] == 'Membership' && $SESSION_COMPLETED <= 0) ? 'XX' : $SESSION_COMPLETED ?></td>
                                 <td style="text-align: center;"><?= ($enrollment_data->fields['CHARGE_TYPE'] == 'Membership' && $SESSION_SCHEDULED <= 0) ? 'XX' : $SESSION_SCHEDULED ?></td>
                                 <td style="text-align: center; color:<?= ($ENR_BALANCE < 0) ? 'red' : 'black' ?>;"><?= number_format($ENR_BALANCE, 2) ?></td>
@@ -471,9 +467,7 @@ while (!$enrollment_data->EOF) {
                             <tr>
                                 <td style="text-align: center;"><span class="badge-service" style="background-color: <?= getServiceCodeColor($serviceCodeData->fields['SERVICE_CODE']) ?>20; color: <?= getServiceCodeColor($serviceCodeData->fields['SERVICE_CODE']) ?>;"><?= $serviceCodeData->fields['SERVICE_CODE'] ?></span></td>
                                 <td style="text-align: center"><?= ($enrollment_data->fields['CHARGE_TYPE'] == 'Membership' && $NUMBER_OF_SESSION <= 0) ? 'XX' : $NUMBER_OF_SESSION ?></td>
-                                <?php if ($TAX_RATE > 0) { ?>
-                                    <td style="text-align: center;"><?= number_format($serviceCodeData->fields['SALES_TAX'], 2) ?></td>
-                                <?php } ?>
+                                <td style="text-align: center;"><?= number_format($serviceCodeData->fields['SALES_TAX'], 2) ?></td>
                                 <td style="text-align: center;"><?= ($enrollment_data->fields['CHARGE_TYPE'] == 'Membership' && $SESSION_COMPLETED <= 0) ? 'XX' : $SESSION_COMPLETED ?></td>
                                 <td style="text-align: center;"><?= ($enrollment_data->fields['CHARGE_TYPE'] == 'Membership' && $SESSION_SCHEDULED <= 0) ? 'XX' : $SESSION_SCHEDULED ?></td>
                                 <td style="text-align: center; color:<?= ($ENR_BALANCE < 0) ? 'red' : 'black' ?>;"><?= number_format($ENR_BALANCE, 2) ?></td>
@@ -500,9 +494,7 @@ while (!$enrollment_data->EOF) {
                     <tr class="fw-bold">
                         <td style="text-align: center; font-size: 14px;">Amount</td>
                         <td style="text-align: center; font-size: 14px;">$<?= number_format($total_amount, 2) ?></td>
-                        <?php if ($TAX_RATE > 0) { ?>
-                            <td style="text-align: center; font-size: 14px;">$<?= number_format($total_tax_amount, 2) ?></td>
-                        <?php } ?>
+                        <td style="text-align: center; font-size: 14px;">$<?= number_format($total_tax_amount, 2) ?></td>
                         <td style="text-align: center; font-size: 14px;">$<?= number_format($total_amount - $total_used_amount < 0.00 ? $total_amount : $total_used_amount, 2) ?></td>
                         <td style="text-align: center; font-size: 14px;">$<?= number_format($total_scheduled_amount, 2) ?></td>
                         <td style="text-align: center; font-size: 14px; color:<?= ($total_amount - $total_paid_amount < -0.05) ? 'red' : 'black' ?>;">$<?= number_format((abs($total_amount - $total_paid_amount <= 0.05) ? 0 : $total_amount - $total_paid_amount), 2) ?></td>

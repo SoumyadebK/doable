@@ -659,6 +659,7 @@ function saveEnrollmentBillingData($RESPONSE_DATA)
     $ENROLLMENT_BILLING_DATA['BALANCE_PAYABLE'] = $RESPONSE_DATA['BALANCE_PAYABLE'];
     $ENROLLMENT_BILLING_DATA['SUB_TOTAL'] = $RESPONSE_DATA['sub_total'];
     $ENROLLMENT_BILLING_DATA['SALES_TAX'] = $RESPONSE_DATA['sales_tax'];
+    $ENROLLMENT_BILLING_DATA['SALES_TAX_PERCENT'] = getSalesTax($enrollment_details->fields['PK_LOCATION']);
     $ENROLLMENT_BILLING_DATA['TOTAL_AMOUNT'] = $RESPONSE_DATA['total_bill'];
     $ENROLLMENT_BILLING_DATA['PAYMENT_METHOD'] = $RESPONSE_DATA['PAYMENT_METHOD'];
     $ENROLLMENT_BILLING_DATA['PAYMENT_TERM'] = $RESPONSE_DATA['PAYMENT_TERM'];
@@ -702,7 +703,9 @@ function saveEnrollmentBillingData($RESPONSE_DATA)
     } elseif ($RESPONSE_DATA['PAYMENT_METHOD'] == 'Payment Plans') {
         if ($RESPONSE_DATA['DOWN_PAYMENT'] > 0) {
             $LEDGER_DATA['DUE_DATE'] = date('Y-m-d', strtotime($RESPONSE_DATA['BILLING_DATE']));
+            $DUE_DATE .= date('m-d-Y', strtotime($RESPONSE_DATA['BILLING_DATE'])) . "<br>";
             $LEDGER_DATA['BILLED_AMOUNT'] = $RESPONSE_DATA['DOWN_PAYMENT'];
+            $BILLED_AMOUNT .= $RESPONSE_DATA['DOWN_PAYMENT'] . "<br>";
             $LEDGER_DATA['BALANCE'] = $RESPONSE_DATA['DOWN_PAYMENT'];
             $LEDGER_DATA['IS_DOWN_PAYMENT'] = 1;
             db_perform_account('DOA_ENROLLMENT_LEDGER', $LEDGER_DATA, 'insert');
@@ -731,7 +734,9 @@ function saveEnrollmentBillingData($RESPONSE_DATA)
     } elseif ($RESPONSE_DATA['PAYMENT_METHOD'] == 'Flexible Payments') {
         if ($RESPONSE_DATA['DOWN_PAYMENT'] > 0) {
             $LEDGER_DATA['DUE_DATE'] = date('Y-m-d', strtotime($RESPONSE_DATA['BILLING_DATE']));
+            $DUE_DATE .= date('m-d-Y', strtotime($RESPONSE_DATA['BILLING_DATE'])) . "<br>";
             $LEDGER_DATA['BILLED_AMOUNT'] = $RESPONSE_DATA['DOWN_PAYMENT'];
+            $BILLED_AMOUNT .= $RESPONSE_DATA['DOWN_PAYMENT'] . "<br>";
             $LEDGER_DATA['BALANCE'] = $RESPONSE_DATA['DOWN_PAYMENT'];
             $LEDGER_DATA['IS_DOWN_PAYMENT'] = 1;
             db_perform_account('DOA_ENROLLMENT_LEDGER', $LEDGER_DATA, 'insert');
