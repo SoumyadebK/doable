@@ -641,8 +641,29 @@ if ($current_address != 'customer.php') {
         $('#sideDrawer4, .overlay4').removeClass('active');
     });
 
+    // Locate this block in the script section
     $('#closeDrawer5, .overlay5').click(function() {
+        // Existing logic
         $('#sideDrawer5, .overlay5').removeClass('active');
+
+        // ADD THIS:
+        let PK_ENROLLMENT_MASTER = $('.PK_ENROLLMENT_MASTER').val();
+        if (PK_ENROLLMENT_MASTER > 0) {
+            if (confirm("Are you sure you want to cancel? This will remove the enrollment.")) {
+                $.ajax({
+                    url: "ajax/AjaxFunctions.php", // Or your preferred endpoint
+                    type: "POST",
+                    data: {
+                        FUNCTION_NAME: 'deleteEnrollmentData',
+                        PK_ENROLLMENT_MASTER: PK_ENROLLMENT_MASTER
+                    },
+                    success: function(response) {
+                        // Handle success
+                        location.reload();
+                    }
+                });
+            }
+        }
     });
 
     $('#closeDrawer6, .overlay6').click(function() {
