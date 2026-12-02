@@ -162,7 +162,10 @@ $enrollment_query = "SELECT DISTINCT DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER,
                      DOA_ENROLLMENT_BALANCE.TOTAL_BALANCE_PAID, 
                      DOA_ENROLLMENT_BALANCE.TOTAL_BALANCE_USED, 
                      DOA_USER_MASTER.PK_USER_MASTER, 
-                     DOA_ENROLLMENT_BILLING.TOTAL_AMOUNT 
+                     DOA_ENROLLMENT_BILLING.TOTAL_AMOUNT,
+                     DOA_ENROLLMENT_BILLING.SUB_TOTAL,
+                     DOA_ENROLLMENT_BILLING.SALES_TAX,
+                     DOA_ENROLLMENT_BILLING.SALES_TAX_PERCENT
                      FROM DOA_ENROLLMENT_MASTER 
                      INNER JOIN $master_database.DOA_USER_MASTER AS DOA_USER_MASTER ON DOA_ENROLLMENT_MASTER.PK_USER_MASTER = DOA_USER_MASTER.PK_USER_MASTER 
                      INNER JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USERS.PK_USER = DOA_USER_MASTER.PK_USER 
@@ -670,9 +673,18 @@ if (isset($_POST['SUBMIT'])) {
                                             </svg>
                                         </button>
                                     </th>
-                                    <th>
+                                    <th float="right" class="text-end">
                                         <button type="button" class="sortable-header bg-transparent p-0 border-0 theme-text-light" data-index="10" data-type="currency">
-                                            <span class="fw-semibold">Total Amount</span>
+                                            <span class="fw-semibold">Sub Total</span>
+                                            <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 16 16" width="14px" height="14px" fill="CurrentColor">
+                                                <path d="M11 7h-6l3-4z" />
+                                                <path d="M5 9h6l-3 4z" />
+                                            </svg>
+                                        </button>
+                                    </th>
+                                    <th float="right" class="text-end">
+                                        <button type="button" class="sortable-header bg-transparent p-0 border-0 theme-text-light" data-index="10" data-type="currency">
+                                            <span class="fw-semibold">Tax</span>
                                             <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 16 16" width="14px" height="14px" fill="CurrentColor">
                                                 <path d="M11 7h-6l3-4z" />
                                                 <path d="M5 9h6l-3 4z" />
@@ -776,7 +788,8 @@ if (isset($_POST['SUBMIT'])) {
                                                 </span>
                                             <?php } ?>
                                         </td>
-                                        <td style="vertical-align: middle; text-align: right; padding-right: 40px;">$<?= str_replace(",", "", number_format($enrollment_data->fields['TOTAL_AMOUNT'], 2)) ?></td>
+                                        <td style="vertical-align: middle; text-align: right;">$<?= str_replace(",", "", number_format(($enrollment_data->fields['SUB_TOTAL'] > 0) ? $enrollment_data->fields['SUB_TOTAL'] : $enrollment_data->fields['TOTAL_AMOUNT'], 2)) ?></td>
+                                        <td style="vertical-align: middle; text-align: right;">$<?= str_replace(",", "", number_format($enrollment_data->fields['SALES_TAX'], 2)) ?></td>
                                         <td style="vertical-align: middle; text-align: right; padding-right: 40px;">
                                             <?php
                                             $payment_data = $db_account->Execute("SELECT PK_ENROLLMENT_PAYMENT FROM `DOA_ENROLLMENT_PAYMENT` WHERE PK_PAYMENT_TYPE != 12 AND PK_ENROLLMENT_MASTER = " . $enrollment_data->fields['PK_ENROLLMENT_MASTER']);

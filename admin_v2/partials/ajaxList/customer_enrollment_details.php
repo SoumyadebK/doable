@@ -80,9 +80,7 @@ while (!$serviceCodeData->EOF) {
             <th style="text-align: left; padding-left: 32px;">Due Date</th>
             <th style="text-align: center;">Transaction Type</th>
             <th style="text-align: center;">Billed Amount</th>
-            <?php if ($SALES_TAX_PERCENT > 0) { ?>
-                <th style="text-align: center;">Sales Tax (<?= $SALES_TAX_PERCENT ?>%)</th>
-            <?php } ?>
+            <th style="text-align: center;">Sales Tax</th>
             <th style="text-align: center;">Paid Amount</th>
             <th style="text-align: center;">Tip Amount</th>
             <th style="text-align: center;">Payment Type</th>
@@ -104,10 +102,11 @@ while (!$serviceCodeData->EOF) {
         $p = 0;
         $billed_amount = 0;
         $balance = 0;
-        $billing_details = $db_account->Execute("SELECT * FROM DOA_ENROLLMENT_LEDGER WHERE ((STATUS IN ('C','CA') AND IS_PAID = 1) OR STATUS IN ('A','CO')) AND " . $ledger_condition . " AND PK_ENROLLMENT_MASTER = " . $PK_ENROLLMENT_MASTER . " AND ENROLLMENT_LEDGER_PARENT = 0 ORDER BY DUE_DATE ASC, PK_ENROLLMENT_LEDGER ASC");
+        $billing_details = $db_account->Execute("SELECT DOA_ENROLLMENT_LEDGER.*, DOA_ENROLLMENT_BILLING.SALES_TAX_PERCENT FROM DOA_ENROLLMENT_LEDGER LEFT JOIN DOA_ENROLLMENT_BILLING ON DOA_ENROLLMENT_LEDGER.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER WHERE ((STATUS IN ('C','CA') AND IS_PAID = 1) OR STATUS IN ('A','CO')) AND " . $ledger_condition . " AND DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER = " . $PK_ENROLLMENT_MASTER . " AND ENROLLMENT_LEDGER_PARENT = 0 ORDER BY DUE_DATE ASC, PK_ENROLLMENT_LEDGER ASC");
         while (!$billing_details->EOF) {
             $billed_amount = $billing_details->fields['BILLED_AMOUNT'];
             $balance = ($billing_details->fields['BILLED_AMOUNT'] + $balance);
+            $SALES_TAX_PERCENT = $billing_details->fields['SALES_TAX_PERCENT'];
         ?>
             <tr style="border-style: hidden; background-color: <?= (fmod($b, 2) == 0) ? '#ebeced' : '' ?>;">
                 <td style="text-align: left; width:18%;">
@@ -117,10 +116,8 @@ while (!$serviceCodeData->EOF) {
                 </td>
                 <td style="text-align: center;"><?= $billing_details->fields['TRANSACTION_TYPE'] ?></td>
                 <td style="text-align: right; padding-right: 45px;"><?= $billing_details->fields['BILLED_AMOUNT'] ?></td>
-                <?php if ($SALES_TAX_PERCENT > 0) {
-                    $subTotal = $billing_details->fields['BILLED_AMOUNT'] / (1 + ($SALES_TAX_PERCENT / 100)); ?>
-                    <td style="text-align: right; padding-right: 45px;"><?= number_format($billing_details->fields['BILLED_AMOUNT'] - $subTotal, 2) ?></td>
-                <?php } ?>
+                <?php $subTotal = $billing_details->fields['BILLED_AMOUNT'] / (1 + ($SALES_TAX_PERCENT / 100)); ?>
+                <td style="text-align: right; padding-right: 45px;"><?= number_format($billing_details->fields['BILLED_AMOUNT'] - $subTotal, 2) ?></td>
                 <td style="text-align: center;"></td>
                 <td style="text-align: center;"></td>
                 <td style="text-align: center;"></td>
@@ -137,8 +134,9 @@ while (!$serviceCodeData->EOF) {
                 </td>
             </tr>
             <?php
-            $payment_details = $db_account->Execute("SELECT DOA_ENROLLMENT_PAYMENT.*, DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE, DOA_PAYMENT_TYPE.PAYMENT_TYPE FROM DOA_ENROLLMENT_PAYMENT LEFT JOIN $master_database.DOA_PAYMENT_TYPE AS DOA_PAYMENT_TYPE ON DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE = DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE WHERE PK_ENROLLMENT_LEDGER = " . $billing_details->fields['PK_ENROLLMENT_LEDGER'] . "");
+            $payment_details = $db_account->Execute("SELECT DOA_ENROLLMENT_PAYMENT.*, DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE, DOA_PAYMENT_TYPE.PAYMENT_TYPE, DOA_ENROLLMENT_BILLING.SALES_TAX_PERCENT FROM DOA_ENROLLMENT_PAYMENT LEFT JOIN $master_database.DOA_PAYMENT_TYPE AS DOA_PAYMENT_TYPE ON DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE = DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE LEFT JOIN DOA_ENROLLMENT_BILLING ON DOA_ENROLLMENT_PAYMENT.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER WHERE PK_ENROLLMENT_LEDGER = " . $billing_details->fields['PK_ENROLLMENT_LEDGER'] . "");
             if ($payment_details->RecordCount() > 0) {
+                $SALES_TAX_PERCENT = $payment_details->fields['SALES_TAX_PERCENT'];
                 $p++;
                 $balance = $billed_amount;
                 $refund_balance = 0;
@@ -198,10 +196,8 @@ while (!$serviceCodeData->EOF) {
                         </td>
                         <td style="text-align: center;"><?= $payment_details->fields['TYPE'] ?></td>
                         <td></td>
-                        <?php if ($SALES_TAX_PERCENT > 0) {
-                            $subTotal = $payment_details->fields['AMOUNT'] / (1 + ($SALES_TAX_PERCENT / 100)); ?>
-                            <td style="text-align: right; padding-right: 45px;"><?= number_format($payment_details->fields['AMOUNT'] - $subTotal, 2) ?></td>
-                        <?php } ?>
+                        <?php $subTotal = $payment_details->fields['AMOUNT'] / (1 + ($SALES_TAX_PERCENT / 100)); ?>
+                        <td style="text-align: right; padding-right: 45px;"><?= number_format($payment_details->fields['AMOUNT'] - $subTotal, 2) ?></td>
                         <td style="text-align: right; padding-right: 45px;"><?= $payment_details->fields['AMOUNT'] ?></td>
                         <td style="text-align: right; padding-right: 45px;"><?= (($tips_data->RecordCount() > 0) && $tips_data->fields['TIP_AMOUNT'] > 0) ? $tips_data->fields['TIP_AMOUNT'] : '' ?></td>
                         <td style="text-align: center;"><?= $payment_type ?></td>
@@ -226,17 +222,16 @@ while (!$serviceCodeData->EOF) {
             $b++;
             $billing_details->MoveNext();
         }
-        $cancelled_enrollment_ledger = $db_account->Execute("SELECT * FROM `DOA_ENROLLMENT_LEDGER` WHERE PK_ENROLLMENT_MASTER = " . $PK_ENROLLMENT_MASTER . " AND DOA_ENROLLMENT_LEDGER.ENROLLMENT_LEDGER_PARENT = -1");
+        $cancelled_enrollment_ledger = $db_account->Execute("SELECT DOA_ENROLLMENT_LEDGER.*, DOA_ENROLLMENT_BILLING.SALES_TAX_PERCENT FROM `DOA_ENROLLMENT_LEDGER` LEFT JOIN DOA_ENROLLMENT_BILLING ON DOA_ENROLLMENT_LEDGER.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER WHERE DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER = " . $PK_ENROLLMENT_MASTER . " AND DOA_ENROLLMENT_LEDGER.ENROLLMENT_LEDGER_PARENT = -1");
         while (!$cancelled_enrollment_ledger->EOF) {
+            $SALES_TAX_PERCENT = $cancelled_enrollment_ledger->fields['SALES_TAX_PERCENT'];
             ?>
             <tr style="color: <?= (($cancelled_enrollment_ledger->fields['TRANSACTION_TYPE'] == 'Refund' || $cancelled_enrollment_ledger->fields['TRANSACTION_TYPE'] == 'Refund Credit Available') ? 'green' : (($cancelled_enrollment_ledger->fields['TRANSACTION_TYPE'] == 'Cancelled' || $cancelled_enrollment_ledger->fields['TRANSACTION_TYPE'] == 'Billing' || $cancelled_enrollment_ledger->fields['TRANSACTION_TYPE'] == 'Balance Owed') ? 'red' : '')) ?>;">
                 <td style="text-align: left; width:18%;"><?= date('m/d/Y', strtotime($cancelled_enrollment_ledger->fields['DUE_DATE'])) ?></td>
                 <td style="text-align: center;">Canceled<?php /*=$cancelled_enrollment_ledger->fields['TRANSACTION_TYPE']*/ ?></td>
                 <td style="text-align: right; padding-right: 45px;"><?= $cancelled_enrollment_ledger->fields['BILLED_AMOUNT'] ?></td>
-                <?php if ($SALES_TAX_PERCENT > 0) {
-                    $subTotal = $cancelled_enrollment_ledger->fields['BILLED_AMOUNT'] / (1 + ($SALES_TAX_PERCENT / 100)); ?>
-                    <td style="text-align: right; padding-right: 45px;"><?= number_format($cancelled_enrollment_ledger->fields['BILLED_AMOUNT'] - $subTotal, 2) ?></td>
-                <?php } ?>
+                <?php $subTotal = $cancelled_enrollment_ledger->fields['BILLED_AMOUNT'] / (1 + ($SALES_TAX_PERCENT / 100)); ?>
+                <td style="text-align: right; padding-right: 45px;"><?= number_format($cancelled_enrollment_ledger->fields['BILLED_AMOUNT'] - $subTotal, 2) ?></td>
                 <td style="text-align: right; padding-right: 45px;"></td>
                 <td style="text-align: right; padding-right: 45px;"></td>
                 <td style="text-align: center;"><?= $cancelled_enrollment_ledger->fields['TRANSACTION_TYPE'] ?></td>
@@ -251,7 +246,7 @@ while (!$serviceCodeData->EOF) {
             </tr>
 
             <?php
-            $cancelled_enrollment_payment_details = $db_account->Execute("SELECT DOA_ENROLLMENT_PAYMENT.*, DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE, DOA_PAYMENT_TYPE.PAYMENT_TYPE FROM DOA_ENROLLMENT_PAYMENT LEFT JOIN $master_database.DOA_PAYMENT_TYPE AS DOA_PAYMENT_TYPE ON DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE = DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE WHERE PK_ENROLLMENT_LEDGER = " . $cancelled_enrollment_ledger->fields['PK_ENROLLMENT_LEDGER']);
+            $cancelled_enrollment_payment_details = $db_account->Execute("SELECT DOA_ENROLLMENT_PAYMENT.*, DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE, DOA_PAYMENT_TYPE.PAYMENT_TYPE, DOA_ENROLLMENT_BILLING.SALES_TAX_PERCENT FROM DOA_ENROLLMENT_PAYMENT LEFT JOIN $master_database.DOA_PAYMENT_TYPE AS DOA_PAYMENT_TYPE ON DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE = DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE LEFT JOIN DOA_ENROLLMENT_BILLING ON DOA_ENROLLMENT_PAYMENT.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER WHERE PK_ENROLLMENT_LEDGER = " . $cancelled_enrollment_ledger->fields['PK_ENROLLMENT_LEDGER']);
             if ($cancelled_enrollment_payment_details->RecordCount() > 0) {
                 $p++;
                 $balance = $billed_amount;
@@ -284,10 +279,8 @@ while (!$serviceCodeData->EOF) {
                         <td style="text-align: left; width:18%;"><?= date('m/d/Y', strtotime($cancelled_enrollment_payment_details->fields['PAYMENT_DATE'])) ?></td>
                         <td style="text-align: center;"><?= $cancelled_enrollment_payment_details->fields['TYPE'] ?></td>
                         <td></td>
-                        <?php if ($SALES_TAX_PERCENT > 0) {
-                            $subTotal = $cancelled_enrollment_payment_details->fields['AMOUNT'] / (1 + ($SALES_TAX_PERCENT / 100)); ?>
-                            <td style="text-align: right; padding-right: 45px;"><?= number_format($cancelled_enrollment_payment_details->fields['AMOUNT'] - $subTotal, 2) ?></td>
-                        <?php } ?>
+                        <?php $subTotal = $cancelled_enrollment_payment_details->fields['AMOUNT'] / (1 + ($SALES_TAX_PERCENT / 100)); ?>
+                        <td style="text-align: right; padding-right: 45px;"><?= number_format($cancelled_enrollment_payment_details->fields['AMOUNT'] - $subTotal, 2) ?></td>
                         <td></td>
                         <td style="text-align: right; padding-right: 45px;"><?= number_format($cancelled_enrollment_payment_details->fields['AMOUNT'], 2) ?></td>
                         <td style="text-align: center;"><?= $payment_type ?></td>
@@ -303,7 +296,7 @@ while (!$serviceCodeData->EOF) {
         } ?>
 
         <?php
-        $adjusted_payment_details = $db_account->Execute("SELECT DOA_ENROLLMENT_PAYMENT.*, DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE, DOA_PAYMENT_TYPE.PAYMENT_TYPE FROM DOA_ENROLLMENT_PAYMENT LEFT JOIN $master_database.DOA_PAYMENT_TYPE AS DOA_PAYMENT_TYPE ON DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE = DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE WHERE PK_ENROLLMENT_LEDGER = 0 AND PK_ENROLLMENT_MASTER = " . $PK_ENROLLMENT_MASTER);
+        $adjusted_payment_details = $db_account->Execute("SELECT DOA_ENROLLMENT_PAYMENT.*, DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE, DOA_PAYMENT_TYPE.PAYMENT_TYPE, DOA_ENROLLMENT_BILLING.SALES_TAX_PERCENT FROM DOA_ENROLLMENT_PAYMENT LEFT JOIN $master_database.DOA_PAYMENT_TYPE AS DOA_PAYMENT_TYPE ON DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE = DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE LEFT JOIN DOA_ENROLLMENT_BILLING ON DOA_ENROLLMENT_PAYMENT.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER WHERE PK_ENROLLMENT_LEDGER = 0 AND DOA_ENROLLMENT_PAYMENT.PK_ENROLLMENT_MASTER = " . $PK_ENROLLMENT_MASTER);
         if ($adjusted_payment_details->RecordCount() > 0) {
             $p++;
             $balance = $billed_amount;
@@ -336,10 +329,8 @@ while (!$serviceCodeData->EOF) {
                     <td style="text-align: left; width:18%;"><?= date('m/d/Y', strtotime($adjusted_payment_details->fields['PAYMENT_DATE'])) ?></td>
                     <td style="text-align: center;"><?= $adjusted_payment_details->fields['TYPE'] ?></td>
                     <td></td>
-                    <?php if ($SALES_TAX_PERCENT > 0) {
-                        $subTotal = $adjusted_payment_details->fields['AMOUNT'] / (1 + ($SALES_TAX_PERCENT / 100)); ?>
-                        <td style="text-align: right; padding-right: 45px;"><?= number_format($adjusted_payment_details->fields['AMOUNT'] - $subTotal, 2) ?></td>
-                    <?php } ?>
+                    <?php $subTotal = $adjusted_payment_details->fields['AMOUNT'] / (1 + ($SALES_TAX_PERCENT / 100)); ?>
+                    <td style="text-align: right; padding-right: 45px;"><?= number_format($adjusted_payment_details->fields['AMOUNT'] - $subTotal, 2) ?></td>
                     <td></td>
                     <td style="text-align: right; padding-right: 45px;"><?= number_format($adjusted_payment_details->fields['AMOUNT'], 2) ?></td>
                     <td style="text-align: center;"><?= $payment_type ?></td>

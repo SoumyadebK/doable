@@ -166,11 +166,28 @@ $PUBLIC_API_KEY         = $payment_gateway_data->fields['PUBLIC_API_KEY'];
 
                     <button type="button" class="btn-secondary w-100 f12 mb-2" onclick="addMoreServices()">Add More Service</button>
 
-                    <div class="totalamount p-2 border rounded-2 d-inline-flex align-items-center f12 justify-content-between w-100"">
-                        <span>Total Amount</span>
-                        <span class=" fw-semibold text-dark TOTAL_AMOUNT_TEXT" readonly></span>
+                    <div class="p-2 border rounded-2">
+                        <?php if ($SALES_TAX_PERCENT > 0) { ?>
+                            <div class="totalamount p-1 rounded-2 d-inline-flex align-items-center f12 justify-content-between w-100">
+                                <span>Sub Total</span>
+                                <span class="text-dark TOTAL_AMOUNT_TEXT" readonly>$0.00</span>
+                            </div>
+                            <div class="totalamount p-1 rounded-2 d-inline-flex align-items-center f12 justify-content-between w-100">
+                                <span>Tax (<?= $SALES_TAX_PERCENT ?>%)</span>
+                                <span class="text-dark TAX_AMOUNT_TEXT" readonly>$0.00</span>
+                            </div>
+                            <hr class="my-1">
+                            <div class="totalamount p-1 rounded-2 d-inline-flex align-items-center f12 justify-content-between w-100">
+                                <span>Total</span>
+                                <span class="fw-bold text-dark GRAND_TOTAL_TEXT" readonly>$0.00</span>
+                            </div>
+                        <?php } else { ?>
+                            <div class="totalamount p-1 rounded-2 d-inline-flex align-items-center f12 justify-content-between w-100">
+                                <span>Total Amount</span>
+                                <span class="fw-semibold text-dark TOTAL_AMOUNT_TEXT" readonly>$0.00</span>
+                            </div>
+                        <?php } ?>
                     </div>
-
                 </div>
             </div>
             <hr class="mb-3">
@@ -988,6 +1005,7 @@ if ($current_address != 'customer.php') {
     // Add delete functionality
     $(document).ready(function() {
         $('.delete-package-service').click(function() {
+            let sales_tax_percentage = parseFloat(<?= $SALES_TAX_PERCENT ?>);
             $(this).closest('.individual_service_div').remove();
 
             // Recalculate total
@@ -997,6 +1015,15 @@ if ($current_address != 'customer.php') {
                 total += parseFloat($(this).val()) || 0;
             });
             $('.TOTAL_AMOUNT_TEXT').text('$' + total.toFixed(2));
+            if (sales_tax_percentage > 0) {
+                let sales_tax_amount = (total * sales_tax_percentage) / 100;
+                $('.TAX_AMOUNT_TEXT').text('$' + sales_tax_amount.toFixed(2));
+                total += sales_tax_amount;
+                $('.GRAND_TOTAL_TEXT').text('$' + total.toFixed(2));
+            } else {
+                $('.TAX_AMOUNT_TEXT').text('$0.00');
+                $('.GRAND_TOTAL_TEXT').text('$' + total.toFixed(2));
+            }
             $('.TOTAL_AMOUNT').val(total.toFixed(2));
         });
     });
@@ -1222,6 +1249,17 @@ if ($current_address != 'customer.php') {
                     $('.TOTAL_AMOUNT_TEXT').text('$' + TOTAL_AMOUNT.toFixed(2));
                     $('.TOTAL_AMOUNT').val(TOTAL_AMOUNT.toFixed(2));
 
+                    let sales_tax_percentage = parseFloat(<?= $SALES_TAX_PERCENT ?>);
+                    if (sales_tax_percentage > 0) {
+                        let sales_tax_amount = (TOTAL_AMOUNT * sales_tax_percentage) / 100;
+                        $('.TAX_AMOUNT_TEXT').text('$' + sales_tax_amount.toFixed(2));
+                        let grand_total = TOTAL_AMOUNT + sales_tax_amount;
+                        $('.GRAND_TOTAL_TEXT').text('$' + grand_total.toFixed(2));
+                    } else {
+                        $('.TAX_AMOUNT_TEXT').text('$0.00');
+                        $('.GRAND_TOTAL_TEXT').text('$' + TOTAL_AMOUNT.toFixed(2));
+                    }
+
                     // Set expiry date
                     $('select[name="EXPIRY_DATE"] option').each(function() {
                         if ($(this).data('expiry_date') == EXPIRY_DATE) {
@@ -1234,6 +1272,8 @@ if ($current_address != 'customer.php') {
             $('#append_service_div').empty();
             $('.TOTAL_AMOUNT_TEXT').text('$0.00');
             $('.TOTAL_AMOUNT').val('0.00');
+            $('.TAX_AMOUNT_TEXT').text('$0.00');
+            $('.GRAND_TOTAL_TEXT').text('$0.00');
             addMoreServices();
         }
     }
@@ -1333,6 +1373,17 @@ if ($current_address != 'customer.php') {
         });
         $('.TOTAL_AMOUNT').val(TOTAL_AMOUNT.toFixed(2));
         $('.TOTAL_AMOUNT_TEXT').text('$' + TOTAL_AMOUNT.toFixed(2));
+
+        let sales_tax_percentage = parseFloat(<?= $SALES_TAX_PERCENT ?>);
+        if (sales_tax_percentage > 0) {
+            let sales_tax_amount = (TOTAL_AMOUNT * sales_tax_percentage) / 100;
+            $('.TAX_AMOUNT_TEXT').text('$' + sales_tax_amount.toFixed(2));
+            let grand_total = TOTAL_AMOUNT + sales_tax_amount;
+            $('.GRAND_TOTAL_TEXT').text('$' + grand_total.toFixed(2));
+        } else {
+            $('.TAX_AMOUNT_TEXT').text('$0.00');
+            $('.GRAND_TOTAL_TEXT').text('$' + TOTAL_AMOUNT.toFixed(2));
+        }
     }
 
     $(document).on('click', '#cancel_button', function() {
