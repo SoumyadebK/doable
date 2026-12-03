@@ -160,7 +160,7 @@ if ($page == 1) {
 } ?>
 
 <?php
-$enrollment_data = $db_account->Execute("SELECT DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_TYPE, DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER, DOA_ENROLLMENT_MASTER.PK_LOCATION, DOA_ENROLLMENT_MASTER.PK_USER_MASTER, DOA_ENROLLMENT_MASTER.ENROLLMENT_NAME, DOA_ENROLLMENT_MASTER.MISC_TYPE, DOA_ENROLLMENT_MASTER.MISC_ID, DOA_ENROLLMENT_MASTER.ENROLLMENT_ID, DOA_ENROLLMENT_MASTER.AGREEMENT_PDF_LINK, DOA_ENROLLMENT_MASTER.ACTIVE, DOA_ENROLLMENT_MASTER.STATUS, DOA_ENROLLMENT_MASTER.ENROLLMENT_DATE, DOA_ENROLLMENT_MASTER.CHARGE_TYPE, DOA_ENROLLMENT_MASTER.ACTIVE_AUTO_PAY, DOA_ENROLLMENT_MASTER.PAYMENT_METHOD_ID, DOA_ENROLLMENT_BILLING.PAYMENT_METHOD, DOA_ENROLLMENT_BILLING.SALES_TAX, DOA_LOCATION.LOCATION_NAME FROM `DOA_ENROLLMENT_MASTER` INNER JOIN DOA_ENROLLMENT_BILLING ON DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER LEFT JOIN $master_database.DOA_LOCATION AS DOA_LOCATION ON DOA_LOCATION.PK_LOCATION = DOA_ENROLLMENT_MASTER.PK_LOCATION WHERE " . $enr_condition . " AND DOA_ENROLLMENT_MASTER.PK_LOCATION IN (" . $DEFAULT_LOCATION_ID . ") AND DOA_ENROLLMENT_MASTER.PK_USER_MASTER = $PK_USER_MASTER ORDER BY DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER DESC LIMIT $limit OFFSET $offset");
+$enrollment_data = $db_account->Execute("SELECT DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_TYPE, DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER, DOA_ENROLLMENT_MASTER.PK_LOCATION, DOA_ENROLLMENT_MASTER.PK_USER_MASTER, DOA_ENROLLMENT_MASTER.ENROLLMENT_NAME, DOA_ENROLLMENT_MASTER.MISC_TYPE, DOA_ENROLLMENT_MASTER.MISC_ID, DOA_ENROLLMENT_MASTER.ENROLLMENT_ID, DOA_ENROLLMENT_MASTER.AGREEMENT_PDF_LINK, DOA_ENROLLMENT_MASTER.ACTIVE, DOA_ENROLLMENT_MASTER.STATUS, DOA_ENROLLMENT_MASTER.ENROLLMENT_DATE, DOA_ENROLLMENT_MASTER.CHARGE_TYPE, DOA_ENROLLMENT_MASTER.ACTIVE_AUTO_PAY, DOA_ENROLLMENT_MASTER.PAYMENT_METHOD_ID, DOA_ENROLLMENT_BILLING.PAYMENT_METHOD, DOA_ENROLLMENT_BILLING.SALES_TAX, DOA_ENROLLMENT_BILLING.SALES_TAX_PERCENT, DOA_LOCATION.LOCATION_NAME FROM `DOA_ENROLLMENT_MASTER` INNER JOIN DOA_ENROLLMENT_BILLING ON DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER LEFT JOIN $master_database.DOA_LOCATION AS DOA_LOCATION ON DOA_LOCATION.PK_LOCATION = DOA_ENROLLMENT_MASTER.PK_LOCATION WHERE " . $enr_condition . " AND DOA_ENROLLMENT_MASTER.PK_LOCATION IN (" . $DEFAULT_LOCATION_ID . ") AND DOA_ENROLLMENT_MASTER.PK_USER_MASTER = $PK_USER_MASTER ORDER BY DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER DESC LIMIT $limit OFFSET $offset");
 
 $AGREEMENT_PDF_LINK = '';
 while (!$enrollment_data->EOF) {
@@ -168,7 +168,7 @@ while (!$enrollment_data->EOF) {
     $AGREEMENT_PDF_LINK = $enrollment_data->fields['AGREEMENT_PDF_LINK'];
     $PK_ENROLLMENT_MASTER = $enrollment_data->fields['PK_ENROLLMENT_MASTER'];
     $ENROLLMENT_ID = $enrollment_data->fields['ENROLLMENT_ID'];
-    $TAX_RATE = getSalesTax($enrollment_data->fields['PK_LOCATION']);
+    $SALES_TAX_PERCENT = $enrollment_data->fields['SALES_TAX_PERCENT'];
     if (empty($name)) {
         $enrollment_name = '';
     } else {
@@ -302,7 +302,9 @@ while (!$enrollment_data->EOF) {
                         <th style="text-align: center;">Used</th>
                         <th style="text-align: center;">Scheduled</th>
                         <th style="text-align: center;">Balance</th>
+                        <th style="text-align: center;">Tax Balance</th>
                         <th style="text-align: center;">Paid</th>
+                        <th style="text-align: center;">Tax Paid</th>
                         <th style="text-align: center;">Service Credit</th>
                     </tr>
                 </thead>
@@ -394,7 +396,9 @@ while (!$enrollment_data->EOF) {
                                 <td style="text-align: center;"><?= ($enrollment_data->fields['CHARGE_TYPE'] == 'Membership' && $SESSION_COMPLETED <= 0) ? 'XX' : $SESSION_COMPLETED ?></td>
                                 <td style="text-align: center;"><?= ($enrollment_data->fields['CHARGE_TYPE'] == 'Membership' && $SESSION_SCHEDULED <= 0) ? 'XX' : $SESSION_SCHEDULED ?></td>
                                 <td style="text-align: center; color:<?= ($ENR_BALANCE < 0) ? 'red' : 'black' ?>;"><?= number_format($ENR_BALANCE, 2) ?></td>
+                                <td style="text-align: center;">-</td>
                                 <td style="text-align: center"><?= number_format($TOTAL_PAID_SESSION, 2) ?></td>
+                                <td style="text-align: center;">-</td>
                                 <td style="text-align: center; color:<?= ($SERVICE_CREDIT < 0) ? 'red' : 'black' ?>;"><?= number_format($SERVICE_CREDIT, 2) ?></td>
                             </tr>
                         <?php $serviceCodeData->MoveNext();
@@ -471,7 +475,9 @@ while (!$enrollment_data->EOF) {
                                 <td style="text-align: center;"><?= ($enrollment_data->fields['CHARGE_TYPE'] == 'Membership' && $SESSION_COMPLETED <= 0) ? 'XX' : $SESSION_COMPLETED ?></td>
                                 <td style="text-align: center;"><?= ($enrollment_data->fields['CHARGE_TYPE'] == 'Membership' && $SESSION_SCHEDULED <= 0) ? 'XX' : $SESSION_SCHEDULED ?></td>
                                 <td style="text-align: center; color:<?= ($ENR_BALANCE < 0) ? 'red' : 'black' ?>;"><?= number_format($ENR_BALANCE, 2) ?></td>
+                                <td style="text-align: center;">-</td>
                                 <td style="text-align: center"><?= number_format($serviceCodeData->fields['TOTAL_AMOUNT_PAID'] / (($PRICE_PER_SESSION == 0) ? 1 : $PRICE_PER_SESSION), 2) ?></td>
+                                <td style="text-align: center;">-</td>
                                 <td style="text-align: center; color:<?= ($SERVICE_CREDIT < 0) ? 'red' : 'black' ?>;"><?= number_format($SERVICE_CREDIT, 2) ?></td>
                             </tr>
                     <?php $serviceCodeData->MoveNext();
@@ -487,7 +493,12 @@ while (!$enrollment_data->EOF) {
                     }
                     if (($total_paid_amount - $total_used_amount) >= 0 && ($total_paid_amount - $total_used_amount) <= 0.05) {
                         $total_used_amount = $total_paid_amount;
-                    } ?>
+                    }
+                    $total_balance = $total_amount - $total_paid_amount;
+                    $total_tax_balance = $total_balance * ($SALES_TAX_PERCENT / 100);
+
+                    $total_tax_paid = $total_paid_amount * ($SALES_TAX_PERCENT / 100);
+                    ?>
                 </tbody>
 
                 <tfoot class="border-top-0">
@@ -497,8 +508,10 @@ while (!$enrollment_data->EOF) {
                         <td style="text-align: center; font-size: 14px;">$<?= number_format($total_tax_amount, 2) ?></td>
                         <td style="text-align: center; font-size: 14px;">$<?= number_format($total_amount - $total_used_amount < 0.00 ? $total_amount : $total_used_amount, 2) ?></td>
                         <td style="text-align: center; font-size: 14px;">$<?= number_format($total_scheduled_amount, 2) ?></td>
-                        <td style="text-align: center; font-size: 14px; color:<?= ($total_amount - $total_paid_amount < -0.05) ? 'red' : 'black' ?>;">$<?= number_format((abs($total_amount - $total_paid_amount <= 0.05) ? 0 : $total_amount - $total_paid_amount), 2) ?></td>
+                        <td style="text-align: center; font-size: 14px; color:<?= ($total_balance < -0.05) ? 'red' : 'black' ?>;">$<?= number_format((abs($total_balance) <= 0.05) ? 0 : $total_balance, 2) ?></td>
+                        <td style="text-align: center; font-size: 14px; color:<?= ($total_tax_balance < -0.05) ? 'red' : 'black' ?>;">$<?= number_format((abs($total_tax_balance) <= 0.05) ? 0 : $total_tax_balance, 2) ?></td>
                         <td style="text-align: center; font-size: 14px;">$<?= number_format($total_paid_amount, 2) ?></td>
+                        <td style="text-align: center; font-size: 14px;">$<?= number_format($total_tax_paid, 2) ?></td>
                         <td style="text-align: center; font-size: 14px; color:<?= ($total_paid_amount - $total_used_amount < -0.99) ? 'red' : 'black' ?>;">$<?= number_format((abs($total_paid_amount - $total_used_amount) <= 0.99) ? 0 : ($total_paid_amount - $total_used_amount), 2) ?></td>
                     </tr>
                 </tfoot>

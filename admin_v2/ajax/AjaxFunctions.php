@@ -598,7 +598,7 @@ function saveEnrollmentBillingData($RESPONSE_DATA)
     $html_template = str_replace('{MISC_SERVICES}', $MISC_SERVICES, $html_template);
     $html_template = str_replace('{TUITION_COST}', $TUITION_COST, $html_template);
     $html_template = str_replace('{TOTAL}', $enrollment_details->fields['TOTAL'], $html_template);
-    $html_template = str_replace('{CASH_PRICE}', $enrollment_details->fields['FINAL_AMOUNT'], $html_template);
+    $html_template = str_replace('{CASH_PRICE}', $enrollment_details->fields['FINAL_AMOUNT'] + $RESPONSE_DATA['sales_tax'], $html_template);
     $html_template = str_replace('{BILLING_DATE}', date('m-d-Y', strtotime($RESPONSE_DATA['BILLING_DATE'])), $html_template);
     $html_template = str_replace('{EXPIRATION_DATE}', date('m-d-Y', strtotime($enrollment_service_data->fields['EXPIRY_DATE'])), $html_template);
     $html_template = str_replace('{SERVICE_PRICE}', $SERVICE_PRICE, $html_template);
@@ -636,7 +636,7 @@ function saveEnrollmentBillingData($RESPONSE_DATA)
     $html_template = str_replace('{SALES_TAX}', number_format((float)$RESPONSE_DATA['sales_tax'], 2, '.', ''), $html_template);
     $html_template = str_replace('{DOWN_PAYMENTS}', number_format((float)$RESPONSE_DATA['DOWN_PAYMENT'], 2, '.', ''), $html_template);
 
-    $html_template = str_replace('{REMAINING_BALANCE}', $enrollment_details->fields['FINAL_AMOUNT'] - $RESPONSE_DATA['DOWN_PAYMENT'], $html_template);
+    $html_template = str_replace('{REMAINING_BALANCE}', (($enrollment_details->fields['FINAL_AMOUNT'] + $RESPONSE_DATA['sales_tax']) - $RESPONSE_DATA['DOWN_PAYMENT']), $html_template);
     $html_template = str_replace('{PAYMENT_NAME}', $PAYMENT_METHOD, $html_template);
     $html_template = str_replace('{NO_AMT_PAYMENT}', $PAYMENT_AMOUNT, $html_template);
     $html_template = str_replace('{INSTALLMENT_AMOUNT}', number_format((float)$RESPONSE_DATA['INSTALLMENT_AMOUNT'], 2, '.', ''), $html_template);
