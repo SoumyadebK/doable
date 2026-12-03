@@ -33,13 +33,17 @@ if (!empty($_GET['START_DATE'])) {
 }
 
 /**
- * Calculates the precise Dollar Value of paid, unused sessions.
+ * Calculates the exact Dollar Value of paid, unused sessions by mirroring the 
+ * Grand Total logic at the bottom of the enrollment card.
  */
 if (!function_exists('getEnrollmentServiceCredit')) {
     function getEnrollmentServiceCredit($enrollment_id)
     {
         global $db_account;
-        $total_service_credit_dollars = 0;
+
+        $total_pkg_value = 0;
+        $total_amount_paid = 0;
+        $total_used_dollar_amount = 0;
 
         $svc_data = $db_account->Execute("SELECT PK_ENROLLMENT_SERVICE, FINAL_AMOUNT, TOTAL_AMOUNT_PAID, NUMBER_OF_SESSION 
             FROM DOA_ENROLLMENT_SERVICE 
@@ -48,30 +52,32 @@ if (!function_exists('getEnrollmentServiceCredit')) {
         while (!$svc_data->EOF) {
             $pk_enr_service = $svc_data->fields['PK_ENROLLMENT_SERVICE'];
             $final_amount = (float)($svc_data->fields['FINAL_AMOUNT'] ?? 0);
-            $total_amount_paid = (float)($svc_data->fields['TOTAL_AMOUNT_PAID'] ?? 0);
+            $paid_amount = (float)($svc_data->fields['TOTAL_AMOUNT_PAID'] ?? 0);
             $number_of_session = (float)($svc_data->fields['NUMBER_OF_SESSION'] ?? 0);
 
             $completed_sessions = getSessionCompletedCount($pk_enr_service);
 
+            $total_pkg_value += $final_amount;
+            $total_amount_paid += $paid_amount;
+
+            // Calculate used dollar amount exactly like File 1
             if ($final_amount > 0 && $number_of_session > 0) {
-                // Value of ONE session for this specific service
-                $dollar_per_session = $final_amount / $number_of_session;
-
-                // How many sessions did they actually pay for?
-                // (e.g. if they paid $50 for a $100 package, they paid for 50% of the sessions)
-                $paid_sessions = $total_amount_paid / $dollar_per_session;
-
-                // How many paid sessions are left?
-                $unused_paid_sessions = $paid_sessions - $completed_sessions;
-
-                if ($unused_paid_sessions > 0) {
-                    $total_service_credit_dollars += ($unused_paid_sessions * $dollar_per_session);
-                }
+                $used_dollar_amount = $final_amount * ($completed_sessions / $number_of_session);
+                $total_used_dollar_amount += $used_dollar_amount;
             }
+
             $svc_data->MoveNext();
         }
 
-        return $total_service_credit_dollars;
+        // Grand Total Service Credit = Total Paid - Total Used Value
+        $grand_total_credit = $total_amount_paid - $total_used_dollar_amount;
+
+        // Prevent negative totals (if they used more than they paid)
+        if ($grand_total_credit < 0) {
+            $grand_total_credit = 0;
+        }
+
+        return $grand_total_credit;
     }
 }
 
@@ -182,31 +188,22 @@ if (!function_exists('getSessionCompletedCount')) {
                                 while (!$calc_row->EOF) {
                                     $enrollment_id = $calc_row->fields['PK_ENROLLMENT_MASTER'];
 
-                                    // Fetch actual Package Value from Enrollment Services
                                     $svc_total_q = $db_account->Execute("SELECT SUM(FINAL_AMOUNT) AS TOTAL_PKG_VALUE FROM DOA_ENROLLMENT_SERVICE WHERE PK_ENROLLMENT_MASTER = " . $enrollment_id);
                                     $total_pkg_value = (float)($svc_total_q->fields['TOTAL_PKG_VALUE'] ?? 0);
 
                                     $payment_data = $db_account->Execute("SELECT SUM(AMOUNT) AS TOTAL_PAID FROM DOA_ENROLLMENT_PAYMENT WHERE PK_ENROLLMENT_MASTER = " . $enrollment_id . " AND IS_REFUNDED = 0");
                                     $total_paid = (float)($payment_data->fields['TOTAL_PAID'] ?? 0);
 
-                                    $used_session_count_query = $db_account->Execute("SELECT COUNT(`PK_ENROLLMENT_MASTER`) AS USED_SESSION_COUNT FROM `DOA_APPOINTMENT_MASTER` WHERE `PK_ENROLLMENT_MASTER` = " . $enrollment_id . " AND PK_APPOINTMENT_STATUS = 2");
-                                    $used_session_count = (float)($used_session_count_query->fields['USED_SESSION_COUNT'] ?? 0);
-
                                     $total_session = $db_account->Execute("SELECT SUM(NUMBER_OF_SESSION) AS TOTAL_SESSION_COUNT FROM DOA_ENROLLMENT_SERVICE WHERE PK_ENROLLMENT_MASTER = " . $enrollment_id);
                                     $total_session_count = (float)($total_session->fields['TOTAL_SESSION_COUNT'] ?? 0);
 
                                     if ($total_pkg_value > 0 && $total_paid > 0 && $total_session_count > 0) {
-                                        // Calculate unused PAID dollar value
-                                        $dollar_per_session = $total_pkg_value / $total_session_count;
-                                        $value_of_used = $used_session_count * $dollar_per_session;
+                                        $true_liability = getEnrollmentServiceCredit($enrollment_id);
 
-                                        // Liability = (Paid - Value Used)
-                                        $paid_ahead = $total_paid - $value_of_used;
-
-                                        if ($paid_ahead > 0) {
-                                            $sum_of_amount_ahead += $paid_ahead;
+                                        if ($true_liability > 0) {
+                                            $sum_of_amount_ahead += $true_liability;
                                             $count_students_with_liability++;
-                                            $sum_of_service_credit_dollars += getEnrollmentServiceCredit($enrollment_id);
+                                            $sum_of_service_credit_dollars += $true_liability;
                                         }
                                     }
                                     $calc_row->MoveNext();
@@ -215,7 +212,7 @@ if (!function_exists('getSessionCompletedCount')) {
                                 ?>
 
                                 <!-- SUMMARY SECTION -->
-                                <!-- <div class="row mb-4" style="margin-top: 20px;">
+                                <div class="row mb-4" style="margin-top: 20px;">
                                     <div class="col-md-12">
                                         <div class="alert alert-info" style="background-color: #e8f5e9; border-color: #c8e6c9; color: #2e7d32;">
                                             <h5 style="margin-bottom: 0;">
@@ -226,7 +223,7 @@ if (!function_exists('getSessionCompletedCount')) {
                                             </h5>
                                         </div>
                                     </div>
-                                </div> -->
+                                </div>
 
                                 <div class="table-responsive">
                                     <table id="myTable" class="table table-bordered" data-page-length='50'>
@@ -235,22 +232,19 @@ if (!function_exists('getSessionCompletedCount')) {
                                                 <th style="width:25%; text-align: center; vertical-align:auto; font-weight: bold">Client</th>
                                                 <th style="width:15%; text-align: center; font-weight: bold">Enrollment Name / Id</th>
                                                 <th style="width:15%; text-align: center; font-weight: bold">Amount Ahead</th>
-                                                <!-- <th style="width:15%; text-align: center; font-weight: bold">Service Credit Amount</th> -->
+                                                <th style="width:15%; text-align: center; font-weight: bold">Service Credit Amount</th>
                                                 <th style="width:15%; text-align: center; font-weight: bold">Date of Last Service</th>
                                                 <th style="width:15%; text-align: center; font-weight: bold">Total Package Value</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <?php
-                                            // Re-run query for display
                                             $row = $db_account->Execute($total_liability_query);
                                             while (!$row->EOF) {
                                                 $enrollment_id = $row->fields['PK_ENROLLMENT_MASTER'];
 
-                                                // Customer Info
                                                 $customer = $db->Execute("SELECT CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS NAME FROM DOA_USERS INNER JOIN DOA_USER_MASTER ON DOA_USERS.PK_USER = DOA_USER_MASTER.PK_USER LEFT JOIN $account_database.DOA_ENROLLMENT_MASTER AS DOA_ENROLLMENT_MASTER ON DOA_ENROLLMENT_MASTER.PK_USER_MASTER=DOA_USER_MASTER.PK_USER_MASTER WHERE DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER = " . $enrollment_id);
 
-                                                // ID
                                                 $enrollment = $db_account->Execute("SELECT ENROLLMENT_NAME, ENROLLMENT_ID FROM `DOA_ENROLLMENT_MASTER` WHERE PK_ENROLLMENT_MASTER = " . $enrollment_id);
 
                                                 $e_name = $enrollment->fields['ENROLLMENT_NAME'];
@@ -264,38 +258,28 @@ if (!function_exists('getSessionCompletedCount')) {
                                                     $display_id = $e_id;
                                                 }
 
-                                                // Last Service
                                                 $last_appt = $db_account->Execute("SELECT MAX(DATE) AS LAST_DATE FROM DOA_APPOINTMENT_MASTER WHERE PK_ENROLLMENT_MASTER = " . $enrollment_id . " AND PK_APPOINTMENT_STATUS = 2");
                                                 $last_date = $last_appt->fields['LAST_DATE'] ? $last_appt->fields['LAST_DATE'] : '-';
 
-                                                // Re-calculate details for row
                                                 $svc_total_q = $db_account->Execute("SELECT SUM(FINAL_AMOUNT) AS TOTAL_PKG_VALUE FROM DOA_ENROLLMENT_SERVICE WHERE PK_ENROLLMENT_MASTER = " . $enrollment_id);
                                                 $total_pkg_value = (float)($svc_total_q->fields['TOTAL_PKG_VALUE'] ?? 0);
 
                                                 $payment_data = $db_account->Execute("SELECT SUM(AMOUNT) AS TOTAL_PAID FROM DOA_ENROLLMENT_PAYMENT WHERE PK_ENROLLMENT_MASTER = " . $enrollment_id . " AND IS_REFUNDED = 0");
                                                 $total_paid = (float)($payment_data->fields['TOTAL_PAID'] ?? 0);
 
-                                                $used_session_count_query = $db_account->Execute("SELECT COUNT(`PK_ENROLLMENT_MASTER`) AS USED_SESSION_COUNT FROM `DOA_APPOINTMENT_MASTER` WHERE `PK_ENROLLMENT_MASTER` = " . $enrollment_id . " AND PK_APPOINTMENT_STATUS = 2");
-                                                $used_session_count = (float)($used_session_count_query->fields['USED_SESSION_COUNT'] ?? 0);
-
                                                 $total_session = $db_account->Execute("SELECT SUM(NUMBER_OF_SESSION) AS TOTAL_SESSION_COUNT FROM DOA_ENROLLMENT_SERVICE WHERE PK_ENROLLMENT_MASTER = " . $enrollment_id);
                                                 $total_session_count = (float)($total_session->fields['TOTAL_SESSION_COUNT'] ?? 0);
 
                                                 if ($total_pkg_value > 0 && $total_paid > 0 && $total_session_count > 0) {
-                                                    $dollar_per_session = $total_pkg_value / $total_session_count;
-                                                    $value_of_used = $used_session_count * $dollar_per_session;
+                                                    $true_liability = getEnrollmentServiceCredit($enrollment_id);
 
-                                                    // True Amount Ahead
-                                                    $paid_ahead = $total_paid - $value_of_used;
-
-                                                    if ($paid_ahead > 0) {
-                                                        $service_credit_dollars = getEnrollmentServiceCredit($enrollment_id);
+                                                    if ($true_liability > 0) {
                                             ?>
                                                         <tr>
                                                             <td><?= $customer->fields['NAME'] ?></td>
                                                             <td style="text-align: center"><?= $display_id ?></td>
-                                                            <!-- <td style="text-align: right; font-weight: bold; color: green;"><?= number_format($paid_ahead, 2) ?></td> -->
-                                                            <td style="text-align: right; font-weight: bold;"><?= number_format($service_credit_dollars, 2) ?></td>
+                                                            <td style="text-align: right; font-weight: bold; color: green;"><?= number_format($true_liability, 2) ?></td>
+                                                            <td style="text-align: right; font-weight: bold; color: #1565c0;"><?= number_format($true_liability, 2) ?></td>
                                                             <td style="text-align: center"><?= ($last_date != '-') ? date('m-d-Y', strtotime($last_date)) : '-' ?></td>
                                                             <td style="text-align: right"><?= number_format($total_pkg_value, 2) ?></td>
                                                         </tr>
@@ -404,22 +388,6 @@ if (!function_exists('getSessionCompletedCount')) {
     function wk(d) {
         var d = new Date(d);
         d.setDate(d.getDate() - 363);
-        return '#' + $.datepicker.iso8601Week(d);
-    }
-
-    function showReportLog(param) {
-        let report_type = $(param).closest('form').find('#NAME').val();
-        $.ajax({
-            url: "includes/get_report_details.php",
-            type: "POST",
-            data: {
-                REPORT_TYPE: report_type
-            },
-            async: false,
-            cache: false,
-            success: function(result) {
-                $(param).closest('form').find('#export_log').html(result);
-            }
-        });
+        return '#' + $.datepicker.ISO8601_week_no(d);
     }
 </script>
