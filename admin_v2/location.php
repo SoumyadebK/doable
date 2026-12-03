@@ -2930,7 +2930,12 @@ if (isset($_POST['FUNCTION_NAME']) && $_POST['FUNCTION_NAME'] == 'saveFAQSetting
                                                             "LAST_NAME": "",
                                                             "PHONE": "",
                                                             "EMAIL_ID": "",
-                                                            "DESCRIPTION": ""
+                                                            "DESCRIPTION": "",
+                                                            "OPPORTUNITY_SOURCE": "",
+                                                            "ADDRESS": "",
+                                                            "CITY": "",
+                                                            "STATE": "",
+                                                            "ZIP": ""
                                                         } 
                                                     </pre>
                                                 </div>

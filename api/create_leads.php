@@ -53,8 +53,12 @@ if (!empty($postData)) {
     $LEADS_DATA['LAST_NAME'] = $postData['LAST_NAME'];
     $LEADS_DATA['PHONE'] = $postData['PHONE'];
     $LEADS_DATA['EMAIL_ID'] = $postData['EMAIL_ID'];
-    $LEADS_DATA['DESCRIPTION'] = $postData['DESCRIPTION'];
-    $LEADS_DATA['OPPORTUNITY_SOURCE'] = $postData['OPPORTUNITY_SOURCE'];
+    $LEADS_DATA['ADDRESS'] = isset($postData['ADDRESS']) ? $postData['ADDRESS'] : '';
+    $LEADS_DATA['CITY'] = isset($postData['CITY']) ? $postData['CITY'] : '';
+    $LEADS_DATA['STATE'] = isset($postData['STATE']) ? $postData['STATE'] : '';
+    $LEADS_DATA['ZIP'] = isset($postData['ZIP']) ? $postData['ZIP'] : '';
+    $LEADS_DATA['DESCRIPTION'] = isset($postData['DESCRIPTION']) ? $postData['DESCRIPTION'] : '';
+    $LEADS_DATA['OPPORTUNITY_SOURCE'] = isset($postData['OPPORTUNITY_SOURCE']) ? $postData['OPPORTUNITY_SOURCE'] : '';
     $LEADS_DATA['PK_LEAD_STATUS'] = $lead_status_data->fields['PK_LEAD_STATUS'];
 
     if (empty($_GET['id'])) {

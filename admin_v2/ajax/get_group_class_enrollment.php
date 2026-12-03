@@ -54,7 +54,6 @@ $enrollment_data = $db_account->Execute("SELECT DOA_ENROLLMENT_MASTER.PK_ENROLLM
                 }
                 ?>
             </div>
-
         </div>
     </div>
 </div>
@@ -119,7 +118,7 @@ $enrollment_data = $db_account->Execute("SELECT DOA_ENROLLMENT_MASTER.PK_ENROLLM
             } else { ?>
                 <div class="form-check border rounded-2 p-2 mb-2">
                     <label class="form-check-label">
-                        <input class="form-check-input ms-0 me-1" type="radio" name="PK_ENROLLMENT_MASTER" value="AD-HOC">Ad-Hoc
+                        <input class="form-check-input ms-0 me-1" type="radio" name="PK_ENROLLMENT_MASTER" data-no_of_session="99" data-used_session="0" value="AD-HOC">Ad-Hoc
                     </label>
                 </div>
             <?php } ?>

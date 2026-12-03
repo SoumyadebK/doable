@@ -1,7 +1,10 @@
 <?php
 require_once("../../global/stripe-php-master/init.php");
+require_once("../../global/dompdf/autoload.inc.php");
 
 use Dompdf\Dompdf;
+use Dompdf\Options;
+
 use Mpdf\Mpdf;
 use Mpdf\MpdfException;
 use Stripe\Exception\ApiErrorException;
@@ -5530,5 +5533,83 @@ function addSecondaryTeacherToAppointment($RESPONSE_DATA)
         db_perform_account('DOA_APPOINTMENT_SERVICE_PROVIDER_SECONDARY', $insert_data, 'insert');
 
         echo json_encode(['status' => 'success', 'message' => 'Secondary teacher added to the appointment successfully.']);
+    }
+}
+
+
+function mailGiftCertificate($RESPONSE_DATA)
+{
+    global $db;
+    global $db_account;
+    global $upload_path;
+    global $http_path;
+
+    $PK_GIFT_CERTIFICATE_MASTER = $RESPONSE_DATA['PK_GIFT_CERTIFICATE_MASTER'];
+    $gift_certificate_data = $db_account->Execute("SELECT * FROM `DOA_GIFT_CERTIFICATE_MASTER` WHERE `PK_GIFT_CERTIFICATE_MASTER` = '$PK_GIFT_CERTIFICATE_MASTER'");
+
+    $PK_LOCATION = $gift_certificate_data->fields['PK_LOCATION'];
+    $email = $gift_certificate_data->fields['EMAIL_ID'];
+    $receiver_name = $gift_certificate_data->fields['RECIPIENT'] . ' ' . $gift_certificate_data->fields['LAST_NAME'];
+    $SENDER = $gift_certificate_data->fields['SENDER'];
+
+    $locationData = $db->Execute("SELECT * FROM `DOA_LOCATION` WHERE `PK_LOCATION` = '$PK_LOCATION'");
+    $location_name = $locationData->fields['LOCATION_NAME'];
+
+    // --- Get the HTML ---
+    $_GET['id'] = $PK_GIFT_CERTIFICATE_MASTER;
+    ob_start();
+    include('gift_certificate_pdf.php');
+    $html = ob_get_clean();
+
+    // --- Convert HTML to PDF ---
+    $options = new Options();
+    $options->set('isRemoteEnabled', true);   // allows images/CSS loaded by URL
+    $options->set('defaultFont', 'DejaVu Sans');
+
+    $dompdf = new Dompdf($options);
+    $dompdf->loadHtml($html);
+    $dompdf->setPaper('A4', 'portrait');     // change to portrait if needed
+    $dompdf->render();
+    $pdf_content = $dompdf->output();         // PDF as a string
+
+    $locationSmtpSetting = getLocationSmtpSetting($PK_LOCATION);
+
+    $hostname = $locationSmtpSetting['SMTP_HOST'];
+    $port = $locationSmtpSetting['SMTP_PORT'];
+    $userName = $locationSmtpSetting['SMTP_USERNAME'];
+    $SendingPwd = $locationSmtpSetting['SMTP_PASSWORD'];
+
+
+    require_once('../../global/phpmailer/class.phpmailer.php');
+    // --- Send email with attachment ---
+    $mail = new PHPMailer();
+    $mail->CharSet    = "utf-8";
+    $mail->IsSMTP();
+    $mail->SMTPAuth   = true;
+    $mail->Username   = $userName;
+    $mail->Password   = $SendingPwd;
+    $mail->SMTPSecure = ($port == 465) ? 'ssl' : 'tls';
+    $mail->Host       = $hostname;
+    $mail->Port       = $port;
+    $mail->setFrom($userName, $location_name);
+    $mail->AddAddress($email, $receiver_name);
+    $mail->Subject    = 'Gift Certificate from ' . $SENDER;
+    $mail->IsHTML(true);
+    $mail->Body       = 'Hello ' . $receiver_name . ',<br><br>Please find your gift certificate attached.';
+
+    // Attach the PDF straight from memory
+    $mail->AddStringAttachment($pdf_content, 'gift_certificate_' . $PK_GIFT_CERTIFICATE_MASTER . '.pdf', 'base64', 'application/pdf');
+
+    try {
+        if ($mail->Send()) {
+            $msg = "Gift certificate sent successfully";
+            echo json_encode(['status' => 'success', 'message' => $msg]);
+        } else {
+            $msg = $mail->ErrorInfo;
+            echo json_encode(['status' => 'error', 'message' => $msg]);
+        }
+    } catch (phpmailerException $e) {
+        $msg = "Error : " . $e->getMessage();
+        echo json_encode(['status' => 'error', 'message' => $msg]);
     }
 }
