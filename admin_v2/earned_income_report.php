@@ -41,31 +41,60 @@ if (!empty($_GET['START_DATE'])) {
 <?php require_once('../includes/header.php'); ?>
 <?php include 'layout/header.php'; ?>
 
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+<link href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css" rel="stylesheet">
+
+<style>
+    /* Custom styles for the header */
+    a {
+        color: #690C24;
+        text-decoration: none;
+        font-size: 14px;
+    }
+
+    .form-group {
+        display: flex;
+        align-items: center;
+    }
+
+    .form-group label {
+        width: 170px;
+        /* Adjust label width */
+    }
+
+    .form-group input {
+        flex: 1;
+        /* Takes remaining space */
+        padding: 5px;
+    }
+
+    .btn {
+        border: 0;
+        color: #fff;
+        border-radius: 50rem;
+        padding-left: 1.5rem;
+        padding-right: 1.5rem;
+    }
+
+    input.form-control,
+    select.form-control,
+    textarea.form-control {
+        border-radius: 0.375rem !important;
+    }
+</style>
+
 <body class="skin-default-dark fixed-layout">
     <?php require_once('../includes/loader.php'); ?>
     <div id="main-wrapper">
-        <div class="page-wrapper" style="padding-top: 0px !important;">
+        <div class="page-wrapper" style="padding-top: 1px !important;">
             <?php require_once('layout/report_menu.php') ?>
-            <div class="container-fluid body_content">
-                <div class="row page-titles">
-                    <div class="col-md-5 align-self-center">
-                        <h4 class="text-themecolor"><?= $title ?></h4>
-                    </div>
-                    <div class="col-md-7 align-self-center text-end">
-                        <div class="d-flex justify-content-end align-items-center">
-                            <ol class="breadcrumb justify-content-end">
-                                <li class="breadcrumb-item active"><a href="reports.php">Reports</a></li>
-                                <li class="breadcrumb-item active"><a href="earned_income_report.php"><?= $title ?></a></li>
-                            </ol>
-                        </div>
-                    </div>
-                </div>
-
+            <div class="container-fluid" style="padding: 10px 20px 0 20px; margin-top: 0px;">
                 <!-- Filter Form -->
                 <div class="row">
                     <div class="col-12">
                         <div class="card">
-                            <div class="row" style="padding: 20px 0px 0px 15px;">
+                            <div class="row" style="padding: 15px 15px 15px 35px;">
                                 <form class="form-material form-horizontal" action="" method="get">
                                     <input type="hidden" name="start_date" id="start_date" value="<?= $from_date ?>">
                                     <input type="hidden" name="end_date" id="end_date" value="<?= $to_date ?>">
@@ -83,8 +112,8 @@ if (!empty($_GET['START_DATE'])) {
                                         <div class="col-4">
                                             <?php if (in_array('Reports Create', $PERMISSION_ARRAY)) { ?>
                                                 <input type="submit" name="view" value="View" class="btn btn-info" style="background-color: #39B54A !important;">
-                                                <input type="submit" name="generate_pdf" value="Generate PDF" class="btn btn-info" style="background-color: #39B54A !important;">
-                                                <input type="submit" name="generate_excel" value="Generate Excel" class="btn btn-info" style="background-color: #39B54A !important;">
+                                                <!-- <input type="submit" name="generate_pdf" value="Generate PDF" class="btn btn-info" style="background-color: #39B54A !important;">
+                                                <input type="submit" name="generate_excel" value="Generate Excel" class="btn btn-info" style="background-color: #39B54A !important;"> -->
                                             <?php } ?>
                                         </div>
                                     </div>
@@ -118,9 +147,11 @@ if (!empty($_GET['START_DATE'])) {
                                                 <th style="text-align: center; font-weight: bold">Client</th>
                                                 <th style="text-align: center; font-weight: bold">Instructor</th>
                                                 <th style="text-align: center; font-weight: bold">Enrollment</th>
+                                                <th style="text-align: center; font-weight: bold">Date of Lesson</th>
                                                 <th style="text-align: center; font-weight: bold">Time of Lesson</th>
                                                 <th style="text-align: center; font-weight: bold">Amount of Lesson</th>
                                                 <th style="text-align: center; font-weight: bold">Tax</th>
+                                                <th style="text-align: center; font-weight: bold">Total Amount</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -148,11 +179,12 @@ if (!empty($_GET['START_DATE'])) {
                                                                           LEFT JOIN $account_database.DOA_ENROLLMENT_MASTER AS DOA_ENROLLMENT_MASTER ON DOA_ENROLLMENT_MASTER.PK_USER_MASTER=DOA_USER_MASTER.PK_USER_MASTER 
                                                                           WHERE DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER = " . $enrollment_master_id);
 
+
                                                 // 2. Get Enrollment ID
-                                                $enrollment = $db_account->Execute("SELECT ENROLLMENT_ID FROM DOA_ENROLLMENT_MASTER WHERE PK_ENROLLMENT_MASTER = " . $enrollment_master_id);
+                                                $enrollment = $db_account->Execute("SELECT ENROLLMENT_NAME, ENROLLMENT_ID FROM DOA_ENROLLMENT_MASTER WHERE PK_ENROLLMENT_MASTER = " . $enrollment_master_id);
 
                                                 // 3. Get Appointment Date (Time of Lesson)
-                                                $appointment = $db_account->Execute("SELECT DATE FROM DOA_APPOINTMENT_MASTER 
+                                                $appointment = $db_account->Execute("SELECT START_TIME, END_TIME, DATE FROM DOA_APPOINTMENT_MASTER 
                                                                                      WHERE DATE BETWEEN '" . $from_date . "' AND '" . $to_date . "' 
                                                                                      AND PK_ENROLLMENT_MASTER = " . $enrollment_master_id . " LIMIT 1");
 
@@ -161,8 +193,7 @@ if (!empty($_GET['START_DATE'])) {
                                                 $instructor_query = "SELECT CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS INSTRUCTOR_NAME 
                                                                      FROM DOA_APPOINTMENT_SERVICE_PROVIDER 
                                                                      INNER JOIN DOA_APPOINTMENT_MASTER ON DOA_APPOINTMENT_SERVICE_PROVIDER.PK_APPOINTMENT_MASTER = DOA_APPOINTMENT_MASTER.PK_APPOINTMENT_MASTER
-                                                                     INNER JOIN $master_database.DOA_USER_MASTER AS DOA_USER_MASTER ON DOA_APPOINTMENT_SERVICE_PROVIDER.PK_USER_MASTER = DOA_USER_MASTER.PK_USER_MASTER
-                                                                     INNER JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USER_MASTER.PK_USER = DOA_USERS.PK_USER
+                                                                     INNER JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_APPOINTMENT_SERVICE_PROVIDER.PK_USER = DOA_USERS.PK_USER
                                                                      WHERE DOA_APPOINTMENT_MASTER.PK_ENROLLMENT_MASTER = " . $enrollment_master_id . " 
                                                                      AND DOA_APPOINTMENT_MASTER.DATE BETWEEN '" . $from_date . "' AND '" . $to_date . "' LIMIT 1";
 
@@ -170,22 +201,27 @@ if (!empty($_GET['START_DATE'])) {
                                                 $instructor_name = ($instructor->RecordCount() > 0) ? $instructor->fields['INSTRUCTOR_NAME'] : 'N/A';
 
                                                 // 5. Get Amount and Tax from DOA_ENROLLMENT_BILLING
-                                                $billing = $db_account->Execute("SELECT TOTAL_AMOUNT, TAX_AMOUNT FROM DOA_ENROLLMENT_BILLING WHERE PK_ENROLLMENT_MASTER = " . $enrollment_master_id);
+                                                $price = $db_account->Execute("SELECT PRICE_PER_SESSION FROM DOA_ENROLLMENT_SERVICE WHERE PK_ENROLLMENT_MASTER = " . $enrollment_master_id);
+                                                $billing = $db_account->Execute("SELECT TOTAL_AMOUNT, SALES_TAX FROM DOA_ENROLLMENT_BILLING WHERE PK_ENROLLMENT_MASTER = " . $enrollment_master_id);
 
-                                                $amount = ($billing->RecordCount() > 0) ? $billing->fields['TOTAL_AMOUNT'] : 0;
-                                                $tax = ($billing->RecordCount() > 0) ? $billing->fields['TAX_AMOUNT'] : 0;
+                                                $amount = ($price->RecordCount() > 0) ? $price->fields['PRICE_PER_SESSION'] : 0;
+                                                $tax = ($billing->RecordCount() > 0) ? $billing->fields['SALES_TAX'] : 0;
+                                                $total_enrollment_amount = ($billing->RecordCount() > 0) ? $billing->fields['TOTAL_AMOUNT'] : 0;
 
                                                 // Add to totals
                                                 $total_lesson_amount += $amount;
                                                 $total_tax_amount += $tax;
+                                                $display_total_enrollment_amount += $total_enrollment_amount;
                                             ?>
                                                 <tr>
                                                     <td><?= $customer->fields['NAME'] ?></td>
                                                     <td style="text-align: center"><?= $instructor_name ?></td>
-                                                    <td style="text-align: center"><?= $enrollment->fields['ENROLLMENT_ID'] ?></td>
+                                                    <td style="text-align: center"><?= $enrollment->fields['ENROLLMENT_NAME'] . ' / ' . $enrollment->fields['ENROLLMENT_ID'] ?></td>
                                                     <td style="text-align: center"><?= date('m-d-Y', strtotime($appointment->fields['DATE'])) ?></td>
+                                                    <td style="text-align: center"><?= date('h:i A', strtotime($appointment->fields['START_TIME'])) . ' - ' . date('h:i A', strtotime($appointment->fields['END_TIME'])) ?></td>
                                                     <td style="text-align: right"><?= number_format($amount, 2) ?></td>
                                                     <td style="text-align: right"><?= number_format($tax, 2) ?></td>
+                                                    <td style="text-align: right"><?= number_format($total_enrollment_amount, 2) ?></td>
                                                 </tr>
                                             <?php
                                                 $row->MoveNext();
@@ -200,9 +236,10 @@ if (!empty($_GET['START_DATE'])) {
                                         <!-- Summary Row for Totals -->
                                         <tfoot>
                                             <tr style="font-weight: bold; background-color: #f9f9f9;">
-                                                <td colspan="4" style="text-align: right;">Total:</td>
+                                                <td colspan="5" style="text-align: right;">Total:</td>
                                                 <td style="text-align: right"><?= number_format($total_lesson_amount, 2) ?></td>
                                                 <td style="text-align: right"><?= number_format($total_tax_amount, 2) ?></td>
+                                                <td style="text-align: right"><?= number_format($display_total_enrollment_amount, 2) ?></td>
                                             </tr>
                                         </tfoot>
                                     </table>

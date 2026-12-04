@@ -82,7 +82,8 @@ if ($_SERVER['HTTP_HOST'] == 'localhost') {
                 'campaign' => ['campaign.php', 'student_mailing_list.php', 'leads_report.php'],
                 'total_open_liability' => ['total_open_liability.php'],
                 'customer_reports' => ['active_account_balance_report.php', 'active_account_balance_report_details.php', 'customer_summary_report.php'],
-                'sales_report' => ['sales_report.php', 'sales_report_details.php']
+                'sales_report' => ['sales_report.php', 'sales_report_details.php'],
+                'earned_income_report' => ['earned_income_report.php', 'earned_income_report_details.php']
             ];
 
             // Find which group current page belongs to
@@ -102,7 +103,8 @@ if ($_SERVER['HTTP_HOST'] == 'localhost') {
                 'total_open_liability.php' => ['label' => 'Total Open Liability', 'group' => 'total_open_liability'],
                 'active_account_balance_report.php' => ['label' => 'Customer Reports', 'group' => 'customer_reports'],
 
-                'sales_report.php' => ['label' => 'Sales Report', 'group' => 'sales_report']
+                'sales_report.php' => ['label' => 'Sales Report', 'group' => 'sales_report'],
+                'earned_income_report.php' => ['label' => 'Earned Income Report', 'group' => 'earned_income_report']
             ];
 
             foreach ($nav_items as $file => $item):
