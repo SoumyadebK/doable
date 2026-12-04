@@ -723,6 +723,7 @@ if (empty($_GET['id'])) {
                                                         <span class="tag-item" data-tag="{PERCENTAGE_RATE}">{PERCENTAGE_RATE}</span>
                                                         <span class="tag-item" data-tag="{DUE_DATE}">{DUE_DATE}</span>
                                                         <span class="tag-item" data-tag="{BILLED_AMOUNT}">{BILLED_AMOUNT}</span>
+                                                        <span class="tag-item" data-tag="{BILLED_DATE}">{BILLED_DATE}</span>
                                                         <span class="tag-item" data-tag="{BUSINESS_NAME}">{BUSINESS_NAME}</span>
                                                         <span class="tag-item" data-tag="{BUSINESS_ADD}">{BUSINESS_ADD}</span>
                                                         <span class="tag-item" data-tag="{BUSINESS_CITY}">{BUSINESS_CITY}</span>

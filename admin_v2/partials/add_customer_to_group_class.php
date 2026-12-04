@@ -100,21 +100,69 @@ $LOCATION_ARRAY = explode(',', $DEFAULT_LOCATION_ID);
 
     function addCustomerToGroupClassProcess(param) {
         event.preventDefault();
-        let PK_APPOINTMENT_MASTER = $('#add_customer_to_group_class_form #PK_APPOINTMENT_MASTER').val();
-        let form_data = $('#add_customer_to_group_class_form').serialize();
-        $.ajax({
-            url: "ajax/AjaxFunctions.php",
-            type: "POST",
-            data: form_data,
-            dataType: 'json',
-            success: function(result) {
-                if (result.success) {
-                    $('#sideDrawer7, .overlay7').removeClass('active');
-                    loadViewAppointmentModal(PK_APPOINTMENT_MASTER, 'group_class');
-                } else {
-                    alert(result.message);
-                }
-            }
+        let sessionLeft = 0;
+        $('#add_customer_to_group_class input[name="PK_ENROLLMENT_MASTER"]:checked').each(function() {
+            let numberOfSession = $(this).data('no_of_session');
+            let usedSession = $(this).data('used_session');
+            let locationId = $(this).data('location_id');
+
+            sessionLeft = numberOfSession - usedSession;
         });
+        let attendingCount = getAttendingCount();
+
+        if (attendingCount > sessionLeft) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Oops...',
+                text: 'The number of attendees exceeds the available sessions. Please adjust the number of attendees or select a different enrollment.',
+            });
+            return false;
+        } else {
+            let PK_APPOINTMENT_MASTER = $('#add_customer_to_group_class_form #PK_APPOINTMENT_MASTER').val();
+            let form_data = $('#add_customer_to_group_class_form').serialize();
+            $.ajax({
+                url: "ajax/AjaxFunctions.php",
+                type: "POST",
+                data: form_data,
+                dataType: 'json',
+                success: function(result) {
+                    if (result.success) {
+                        $('#sideDrawer7, .overlay7').removeClass('active');
+                        loadViewAppointmentModal(PK_APPOINTMENT_MASTER, 'group_class');
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Oops...',
+                            text: result.message,
+                        });
+                    }
+                }
+            });
+        }
+
+
+    }
+
+    function getAttendingCount() {
+        let totalCount = 0;
+
+        // Self
+        if ($('input[name="ATTENDING_WITH[]"][value="Self"]').is(':checked')) {
+            totalCount++;
+        }
+
+        // Partner - count only if Partner option is checked
+        if ($('input[name="ATTENDING_WITH[]"][value="Partner"]').is(':checked')) {
+            if ($('input[name="PARTNER_ID"]').is(':checked')) {
+                totalCount++;
+            }
+        }
+
+        // Family Members - count only if Family Member option is checked
+        if ($('input[name="ATTENDING_WITH[]"][value="Family Member"]').is(':checked')) {
+            totalCount += $('input[name="FAMILY_MEMBER_ID[]"]:checked').length;
+        }
+
+        return totalCount;
     }
 </script>

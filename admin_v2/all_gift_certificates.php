@@ -503,6 +503,9 @@ $redeemed_count = $redeemed_count_result->fields['total'];
                                                             <i class="bi bi-pencil-square"></i>
                                                         </a>
                                                     <?php endif; ?>
+                                                    <a href="javascript:;" onclick="mailGiftCertificate(<?= $PK_GIFT_CERTIFICATE_MASTER ?>)" title="Mail Gift Certificate">
+                                                        <i class="bi bi-envelope"></i>
+                                                    </a>
                                                     <a href="gift_certificate_pdf.php?id=<?= $PK_GIFT_CERTIFICATE_MASTER ?>" target="_blank" title="Download PDF">
                                                         <i class="bi bi-download"></i>
                                                     </a>
@@ -762,6 +765,39 @@ $redeemed_count = $redeemed_count_result->fields['total'];
                 },
                 error: function(error) {
                     Swal.fire('Error!', 'Failed to generate PDF. Please try again.', 'error');
+                    console.log(JSON.stringify(error));
+                }
+            });
+        }
+
+        function mailGiftCertificate(PK_GIFT_CERTIFICATE_MASTER) {
+            Swal.fire({
+                title: 'Sending Email...',
+                text: 'Please wait while we send the gift certificate email.',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            $.ajax({
+                url: "ajax/AjaxFunctions.php",
+                type: 'POST',
+                dataType: 'json',
+                data: {
+                    FUNCTION_NAME: 'mailGiftCertificate',
+                    PK_GIFT_CERTIFICATE_MASTER: PK_GIFT_CERTIFICATE_MASTER
+                },
+                success: function(data) {
+                    if (data.status === 'success') {
+                        Swal.close();
+                        Swal.fire('Success!', data.message, 'success');
+                    } else {
+                        Swal.fire('Error!', data.message || 'Failed to send email. Please try again.', 'error');
+                    }
+                },
+                error: function(error) {
+                    Swal.fire('Error!', 'Failed to send email. Please try again.', 'error');
                     console.log(JSON.stringify(error));
                 }
             });
