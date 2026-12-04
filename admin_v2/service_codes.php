@@ -860,6 +860,102 @@ if ($help->RecordCount() > 0) {
         color: var(--gray-400);
         margin-top: 4px;
     }
+
+
+    /* SumoSelect checkbox alignment */
+    .SumoSelect .optWrapper.multiple .options li.opt,
+    .SumoSelect .optWrapper.multiple .select-all {
+        display: flex !important;
+        align-items: center !important;
+        padding: 10px 12px !important;
+        min-height: 38px;
+        box-sizing: border-box;
+    }
+
+    /* Checkbox container */
+    .SumoSelect .optWrapper.multiple li.opt>span,
+    .SumoSelect .optWrapper.multiple .select-all>span {
+        position: static !important;
+        display: inline-flex !important;
+        flex: 0 0 18px !important;
+        width: 18px !important;
+        height: 18px !important;
+        margin: 0 12px 0 0 !important;
+        padding: 0 !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+
+    /* Checkbox appearance */
+    .SumoSelect .optWrapper.multiple li.opt>span>i,
+    .SumoSelect .optWrapper.multiple .select-all>span>i {
+        position: relative !important;
+        display: block !important;
+        width: 16px !important;
+        height: 16px !important;
+        margin: 0 !important;
+        border: 1px solid #adb5bd !important;
+        border-radius: 3px !important;
+        background: #fff !important;
+        box-shadow: none !important;
+    }
+
+    /* Selected checkbox */
+    .SumoSelect .optWrapper.multiple li.opt.selected>span>i,
+    .SumoSelect .optWrapper.multiple .select-all.selected>span>i {
+        background: #198754 !important;
+        border-color: #198754 !important;
+    }
+
+    /* Single check mark inside checkbox */
+    .SumoSelect .optWrapper.multiple li.opt.selected>span>i::after,
+    .SumoSelect .optWrapper.multiple .select-all.selected>span>i::after {
+        content: "" !important;
+        position: absolute;
+        width: 5px;
+        height: 9px;
+        top: 1px;
+        left: 5px;
+        border: solid #fff;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+
+    /* Partial Select All indicator */
+    .SumoSelect .optWrapper.multiple .select-all.partial>span>i {
+        background: #198754 !important;
+        border-color: #198754 !important;
+    }
+
+    .SumoSelect .optWrapper.multiple .select-all.partial>span>i::after {
+        content: "" !important;
+        position: absolute;
+        width: 8px;
+        height: 2px;
+        top: 6px;
+        left: 3px;
+        background: #fff;
+    }
+
+    /* Remove duplicate ticks outside checkboxes */
+    .SumoSelect .optWrapper.multiple li.opt>label::before,
+    .SumoSelect .optWrapper.multiple li.opt>label::after,
+    .SumoSelect .optWrapper.multiple .select-all>label::before,
+    .SumoSelect .optWrapper.multiple .select-all>label::after {
+        content: none !important;
+        display: none !important;
+    }
+
+    /* Option text */
+    .SumoSelect .optWrapper.multiple li.opt>label,
+    .SumoSelect .optWrapper.multiple .select-all>label {
+        flex: 1 1 auto;
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        line-height: 20px;
+        cursor: pointer;
+    }
 </style>
 
 <body class="skin-default-dark fixed-layout">
