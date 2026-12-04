@@ -183,20 +183,20 @@ if (empty($_GET['id'])) {
     <div style="margin:40px 60px; min-height:560px;">
         <table style="width:100%; border-collapse:collapse;">
             <tr style="vertical-align:middle;">
-                <td style="width:80%; text-align:right; padding-right:20px;">
+                <td style="width:80%; text-align:center;">
                     <h2 style="margin:0; font-size:30px; text-transform:uppercase;">
-                        <?php echo $BUSINESS_NAME ?>
+                        <?php echo $LOCATION_NAME ?>
                     </h2>
 
-                    <h3 style="margin:8px 0 0; font-weight:500;">
+                    <!-- <h3 style="margin:8px 0 0; font-weight:500;">
                         <?php echo $LOCATION_NAME ?>
-                    </h3>
+                    </h3> -->
                 </td>
 
-                <td style="width:20%; text-align:right;">
+                <!-- <td style="width:20%; text-align:right;">
                     <img src="<?php echo str_replace('../', $http_path, $BUSINESS_LOGO) ?>"
                         style="max-height:90px; max-width:140px;">
-                </td>
+                </td> -->
             </tr>
         </table>
         <table style="width:100%; margin-top:45px;">

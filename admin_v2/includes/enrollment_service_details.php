@@ -15,17 +15,21 @@ $CANCEL_FUTURE_APPOINTMENT = $_GET['CANCEL_FUTURE_APPOINTMENT'];
         <tr>
             <th></th>
             <th style="text-align: right;">Enrolled</th>
+            <th style="text-align: center;">Tax</th>
             <th style="text-align: right;">Used</th>
             <th style="text-align: right;">Balance</th>
+            <th style="text-align: center;">Tax Balance</th>
             <th style="text-align: right;">Paid</th>
+            <th style="text-align: center;">Tax Paid</th>
             <th style="text-align: right;">Service Credit</th>
         </tr>
     </thead>
 
     <tbody>
         <?php
-        $serviceCodeData = $db_account->Execute("SELECT DOA_ENROLLMENT_SERVICE.*, DOA_SERVICE_CODE.PK_SERVICE_CODE, DOA_SERVICE_CODE.SERVICE_CODE FROM DOA_ENROLLMENT_SERVICE JOIN DOA_SERVICE_CODE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE WHERE DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = " . $PK_ENROLLMENT_MASTER);
+        $serviceCodeData = $db_account->Execute("SELECT DOA_ENROLLMENT_SERVICE.*, DOA_ENROLLMENT_BILLING.SALES_TAX_PERCENT, DOA_SERVICE_CODE.PK_SERVICE_CODE, DOA_SERVICE_CODE.SERVICE_CODE FROM DOA_ENROLLMENT_SERVICE LEFT JOIN DOA_ENROLLMENT_BILLING ON DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER LEFT JOIN DOA_SERVICE_CODE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE WHERE DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = " . $PK_ENROLLMENT_MASTER);
         $total_amount = 0;
+        $total_tax_amount = 0;
         $total_paid_amount = 0;
         $total_used_amount = 0;
         $service_code_array = [];
@@ -46,7 +50,9 @@ $CANCEL_FUTURE_APPOINTMENT = $_GET['CANCEL_FUTURE_APPOINTMENT'];
             $service_code_array[$serviceCodeData->fields['PK_ENROLLMENT_SERVICE']]['SESSION_COMPLETED'] = $SESSION_COMPLETED;
             $service_code_array[$serviceCodeData->fields['PK_ENROLLMENT_SERVICE']]['USED_AMOUNT'] = $used_session_amount;
             $service_code_array[$serviceCodeData->fields['PK_ENROLLMENT_SERVICE']]['BALANCE'] = $serviceCodeData->fields['TOTAL_AMOUNT_PAID'] - $used_session_amount;
+            $service_code_array[$serviceCodeData->fields['PK_ENROLLMENT_SERVICE']]['SALES_TAX_PERCENT'] = $serviceCodeData->fields['SALES_TAX_PERCENT'];
             $service_code_array[$serviceCodeData->fields['PK_ENROLLMENT_SERVICE']]['FINAL_AMOUNT'] = $serviceCodeData->fields['FINAL_AMOUNT'];
+            $service_code_array[$serviceCodeData->fields['PK_ENROLLMENT_SERVICE']]['SALES_TAX'] = $serviceCodeData->fields['SALES_TAX'];
 
             $serviceCodeData->MoveNext();
         }
@@ -93,13 +99,17 @@ $CANCEL_FUTURE_APPOINTMENT = $_GET['CANCEL_FUTURE_APPOINTMENT'];
     pre_r($service_code_array);*/
 
         foreach ($service_code_array as $key => $value) {
+            $SALES_TAX_PERCENT = $value['SALES_TAX_PERCENT'];
             $PRICE_PER_SESSION = ($value['PRICE_PER_SESSION'] <= 0) ? 1 : $value['PRICE_PER_SESSION'];
             $TOTAL_PAID_SESSION = ($value['PRICE_PER_SESSION'] <= 0) ? $value['NUMBER_OF_SESSION'] : number_format($value['TOTAL_AMOUNT_PAID'] / $value['PRICE_PER_SESSION'], 2);
             $ENR_BALANCE = $value['BALANCE'];
 
             $total_amount += $value['FINAL_AMOUNT'];
+            $total_tax_amount += $value['SALES_TAX'];
             $total_paid_amount += $value['TOTAL_AMOUNT_PAID'];
             $total_used_amount +=  ($PRICE_PER_SESSION * $value['SESSION_COMPLETED']);
+
+
             if (isset($value['ADJUSTABLE_AMOUNT'])) {
                 $adjusted_amount = "<span style='margin-left: 8px; padding: 5px; background-color: " . (($value['ADJUSTABLE_AMOUNT'] > 0) ? 'green' : 'red') . "; border-radius: 5px; color: white;'>" . $value['ADJUSTABLE_AMOUNT'] . "</span>"; ?>
                 <input type="hidden" name="TOTAL_AMOUNT_PAID[]" value="<?= $value['TOTAL_AMOUNT_PAID'] + $value['ADJUSTABLE_AMOUNT'] ?>">
@@ -111,19 +121,28 @@ $CANCEL_FUTURE_APPOINTMENT = $_GET['CANCEL_FUTURE_APPOINTMENT'];
             <tr>
                 <td><?= $value['SERVICE_CODE'] ?></td>
                 <td style="text-align: right"><?= $value['NUMBER_OF_SESSION'] ?></td>
+                <td style="text-align: center">-</td>
                 <td style="text-align: right;"><?= $value['SESSION_COMPLETED'] ?></td>
                 <td style="text-align: right; color:<?= ($ENR_BALANCE < 0) ? 'red' : 'black' ?>;"><?= number_format($ENR_BALANCE, 2) . $adjusted_amount ?></td>
+                <td style="text-align: center">-</td>
                 <td style="text-align: right">$<?= number_format($value['TOTAL_AMOUNT_PAID'], 2) ?></td>
+                <td style="text-align: center">-</td>
                 <td style="text-align: right;"><?= ($ENR_BALANCE > 0) ? number_format($ENR_BALANCE, 2) : 0 ?></td>
             </tr>
         <?php
-        } ?>
+        }
+        $total_balance = $total_amount - $total_paid_amount;
+        $total_tax_balance = $total_balance * ($SALES_TAX_PERCENT / 100);
+        $total_tax_paid = $total_paid_amount * ($SALES_TAX_PERCENT / 100); ?>
         <tr>
             <td>Amount</td>
             <td style="text-align: right;"><?= number_format($total_amount, 2) ?></td>
+            <td style="text-align: center;"><?= number_format($total_tax_amount, 2) ?></td>
             <td style="text-align: right;"><?= number_format($total_used_amount, 2) ?></td>
-            <td style="text-align: right; color:<?= ($total_paid_amount - $total_used_amount < 0) ? 'red' : 'black' ?>;"><?= number_format($total_paid_amount - $total_used_amount, 2) ?></td>
+            <td style="text-align: right; color:<?= ($total_balance < 0) ? 'red' : 'black' ?>;"><?= number_format($total_balance, 2) ?></td>
+            <td style="text-align: center; color:<?= ($total_tax_balance < 0) ? 'red' : 'black' ?>;"><?= number_format($total_tax_balance, 2) ?></td>
             <td style="text-align: right;"><?= number_format($total_paid_amount, 2) ?></td>
+            <td style="text-align: center;"><?= number_format($total_tax_paid, 2) ?></td>
             <td style="text-align: right;"><?= ($total_paid_amount - $total_used_amount > 0) ? number_format($total_paid_amount - $total_used_amount, 2) : 0 ?></td>
         </tr>
     </tbody>

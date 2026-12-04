@@ -864,7 +864,7 @@ if (isset($_POST['SUBMIT'])) {
     <div class="modal fade" id="enrollment_cancel_modal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
             <form class="p-20" action="" method="post">
-                <div class="modal-content">
+                <div class="modal-content" style="width: 150%;">
                     <div class="modal-header">
                         <h4><b>Cancel Enrollment</b></h4>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -875,34 +875,34 @@ if (isset($_POST['SUBMIT'])) {
                                 <div id="step_1">
                                     <input type="hidden" name="PK_ENROLLMENT_MASTER" class="PK_ENROLLMENT_MASTER">
                                     <input type="hidden" name="PK_USER_MASTER" class="PK_USER_MASTER">
-                                    <div class="form-group">
+                                    <div class="form-group mb-3">
                                         <div class="row">
                                             <div class="col-md-12">
                                                 <label>Cancel All Future Appointments? <input type="radio" name="CANCEL_FUTURE_APPOINTMENT" id="CANCEL_FUTURE_APPOINTMENT_1" value="1" checked /></label>
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="form-group">
+                                    <div class="form-group mb-3">
                                         <div class="row">
                                             <div class="col-md-12">
                                                 <label>Cancel Only Unpaid Future Appointments? <input type="radio" name="CANCEL_FUTURE_APPOINTMENT" id="CANCEL_FUTURE_APPOINTMENT_2" value="2" /></label>
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="form-group">
+                                    <div class="form-group mb-3">
                                         <div class="row">
                                             <div class="col-md-12">
                                                 <label>Move Future Appointments As Ad-Hoc? <input type="radio" name="CANCEL_FUTURE_APPOINTMENT" id="CANCEL_FUTURE_APPOINTMENT_3" value="3" /></label>
                                             </div>
                                         </div>
                                     </div>
-                                    <a href="javascript:" class="btn btn-info waves-effect waves-light text-white next" style="float: right;" onclick="$('#step_1').hide();$('#step_2').show();">Continue</a>
+                                    <a href="javascript:" class="btn btn-secondary" style="float: right;" onclick="$('#step_1').hide();$('#step_2').show();">Continue</a>
                                 </div>
 
                                 <div id="step_2" style="display: none;">
-                                    <div class="form-group">
+                                    <div class="form-group mb-5">
                                         <div class="row">
-                                            <div class="col-md-6">
+                                            <div class="col-md-9">
                                                 <label>Use available credits to pay pending balances?</label>
                                             </div>
                                             <div class="col-md-2">
@@ -910,13 +910,13 @@ if (isset($_POST['SUBMIT'])) {
                                             </div>
                                         </div>
                                     </div>
-                                    <a href="javascript:" class="btn btn-info waves-effect waves-light m-l-10 text-white next" style="float: right;" onclick="$('#step_2').hide();$('#step_3').show();showEnrollmentServiceDetails();">Continue</a>
-                                    <a href="javascript:" class="btn btn-info waves-effect waves-light text-white prev" style="*float: right;" onclick="$('#step_2').hide();$('#step_1').show();">Go Back</a>
+                                    <a href="javascript:" class="btn btn-secondary m-l-10 next" style="float: right;" onclick="$('#step_2').hide();$('#step_3').show();showEnrollmentServiceDetails();">Continue</a>
+                                    <a href="javascript:" class="btn btn-secondary prev" style="*float: right;" onclick="$('#step_2').hide();$('#step_1').show();">Go Back</a>
                                 </div>
 
                                 <div id="step_3" style="display: none;">
                                     <div id="enrollment_service_details"></div>
-                                    <div class="form-group negative_balance_div" style="display: none;">
+                                    <div class="form-group mb-3 negative_balance_div" style="display: none;">
                                         <label class="form-label">How you want to your pay?</label>
                                         <div class="col-md-8">
                                             <select class="form-control" name="PK_PAYMENT_TYPE" id="PK_PAYMENT_TYPE">
@@ -930,13 +930,13 @@ if (isset($_POST['SUBMIT'])) {
                                             </select>
                                         </div>
                                     </div>
-                                    <div class="form-group negative_balance_div" style="display: none;">
+                                    <div class="form-group mb-3 negative_balance_div" style="display: none;">
                                         <div class="row">
                                             <b>Note: Please pay $<span id="total_negative_balance"></span> to cancel your enrollment.</b>
                                         </div>
                                     </div>
 
-                                    <div class="form-group credit_balance_div" style="display: none;">
+                                    <div class="form-group mb-3 credit_balance_div" style="display: none;">
                                         <label class="form-label">Refund Method?</label>
                                         <div class="col-md-8">
                                             <select class="form-control" name="PK_PAYMENT_TYPE_REFUND" id="PK_PAYMENT_TYPE_REFUND" onchange="selectRefundType(this)">
@@ -950,13 +950,13 @@ if (isset($_POST['SUBMIT'])) {
                                             </select>
                                         </div>
                                     </div>
-                                    <div class="form-group credit_balance_div" style="display: none;">
+                                    <div class="form-group mb-3 credit_balance_div" style="display: none;">
                                         <div class="row">
                                             <b>Note: Credit balance $<span id="total_credit_balance"></span> will be moved to Wallet.</b>
                                         </div>
                                     </div>
 
-                                    <div class="row" id="check_payment" style="display: none;">
+                                    <div class="row mb-3" id="check_payment" style="display: none;">
                                         <div class="col-6">
                                             <div class="form-group">
                                                 <label class="form-label">Check Number</label>
@@ -976,10 +976,10 @@ if (isset($_POST['SUBMIT'])) {
                                     </div>
 
                                     <input type="hidden" name="SUBMIT" id="SUBMIT">
-                                    <button type="submit" class="btn btn-info waves-effect waves-light text-white" onclick="$('#SUBMIT').val('Cancel and Store Info only')" style="float: right;">Cancel and Store Info only</button>
-                                    <button type="submit" class="btn btn-info waves-effect waves-light text-white" onclick="$('#SUBMIT').val('Submit')" style="float: right; margin-right: 5px;">Submit</button>
+                                    <button type="submit" class="btn btn-secondary" onclick="$('#SUBMIT').val('Cancel and Store Info only')" style="float: right;">Cancel and Store Info only</button>
+                                    <button type="submit" class="btn btn-secondary" onclick="$('#SUBMIT').val('Submit')" style="float: right; margin-right: 5px;">Submit</button>
 
-                                    <a href="javascript:" class="btn btn-info waves-effect waves-light text-white" onclick="$('#step_3').hide();$('#step_2').show();">Go Back</a>
+                                    <a href="javascript:" class="btn btn-secondary" onclick="$('#step_3').hide();$('#step_2').show();">Go Back</a>
                                 </div>
                             </div>
                         </div>

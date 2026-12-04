@@ -5539,6 +5539,8 @@ function addSecondaryTeacherToAppointment($RESPONSE_DATA)
 
 function mailGiftCertificate($RESPONSE_DATA)
 {
+    /* error_reporting(E_ALL);
+    ini_set('display_errors', 1); */
     global $db;
     global $db_account;
     global $upload_path;
@@ -5579,6 +5581,7 @@ function mailGiftCertificate($RESPONSE_DATA)
     $userName = $locationSmtpSetting['SMTP_USERNAME'];
     $SendingPwd = $locationSmtpSetting['SMTP_PASSWORD'];
 
+    /* echo "hostname: $hostname, port: $port, username: $userName, password: $SendingPwd\n"; // Debugging line */
 
     require_once('../../global/phpmailer/class.phpmailer.php');
     // --- Send email with attachment ---
