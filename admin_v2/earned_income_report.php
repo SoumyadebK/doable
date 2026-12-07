@@ -151,7 +151,7 @@ if (!empty($_GET['START_DATE'])) {
                                                 <th style="text-align: center; font-weight: bold">Time of Lesson</th>
                                                 <th style="text-align: center; font-weight: bold">Amount of Lesson</th>
                                                 <th style="text-align: center; font-weight: bold">Tax</th>
-                                                <th style="text-align: center; font-weight: bold">Total Amount</th>
+                                                <!-- <th style="text-align: center; font-weight: bold">Total Amount</th> -->
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -182,6 +182,12 @@ if (!empty($_GET['START_DATE'])) {
 
                                                 // 2. Get Enrollment ID
                                                 $enrollment = $db_account->Execute("SELECT ENROLLMENT_NAME, ENROLLMENT_ID FROM DOA_ENROLLMENT_MASTER WHERE PK_ENROLLMENT_MASTER = " . $enrollment_master_id);
+
+                                                if ($enrollment->fields['ENROLLMENT_NAME'] == '') {
+                                                    $enrollment_name = $enrollment->fields['ENROLLMENT_ID'];
+                                                } else {
+                                                    $enrollment_name = $enrollment->fields['ENROLLMENT_NAME'] . ' (' . $enrollment->fields['ENROLLMENT_ID'] . ')';
+                                                }
 
                                                 // 3. Get Appointment Date (Time of Lesson)
                                                 $appointment = $db_account->Execute("SELECT START_TIME, END_TIME, DATE FROM DOA_APPOINTMENT_MASTER 
@@ -216,12 +222,12 @@ if (!empty($_GET['START_DATE'])) {
                                                 <tr>
                                                     <td><?= $customer->fields['NAME'] ?></td>
                                                     <td style="text-align: center"><?= $instructor_name ?></td>
-                                                    <td style="text-align: center"><?= $enrollment->fields['ENROLLMENT_NAME'] . ' / ' . $enrollment->fields['ENROLLMENT_ID'] ?></td>
+                                                    <td style="text-align: center"><?= $enrollment_name ?></td>
                                                     <td style="text-align: center"><?= date('m-d-Y', strtotime($appointment->fields['DATE'])) ?></td>
                                                     <td style="text-align: center"><?= date('h:i A', strtotime($appointment->fields['START_TIME'])) . ' - ' . date('h:i A', strtotime($appointment->fields['END_TIME'])) ?></td>
                                                     <td style="text-align: right"><?= number_format($amount, 2) ?></td>
                                                     <td style="text-align: right"><?= number_format($tax, 2) ?></td>
-                                                    <td style="text-align: right"><?= number_format($total_enrollment_amount, 2) ?></td>
+                                                    <!-- <td style="text-align: right"><?= number_format($total_enrollment_amount, 2) ?></td> -->
                                                 </tr>
                                             <?php
                                                 $row->MoveNext();
@@ -239,7 +245,7 @@ if (!empty($_GET['START_DATE'])) {
                                                 <td colspan="5" style="text-align: right;">Total:</td>
                                                 <td style="text-align: right"><?= number_format($total_lesson_amount, 2) ?></td>
                                                 <td style="text-align: right"><?= number_format($total_tax_amount, 2) ?></td>
-                                                <td style="text-align: right"><?= number_format($display_total_enrollment_amount, 2) ?></td>
+                                                <!-- <td style="text-align: right"><?= number_format($display_total_enrollment_amount, 2) ?></td> -->
                                             </tr>
                                         </tfoot>
                                     </table>

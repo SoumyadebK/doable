@@ -684,7 +684,7 @@ if (empty($_GET['id'])) {
 
                                                 <!-- Tag Name -->
                                                 <div class="form-group-modern full-width">
-                                                    <label class="form-label">Tag Name</label>
+                                                    <label class="form-label">Tag Name for Enrollment Templates</label>
                                                     <div class="tag-cloud">
                                                         <span class="tag-item" data-tag="{FULL_NAME}">{FULL_NAME}</span>
                                                         <span class="tag-item" data-tag="{STREET_ADD}">{STREET_ADD}</span>
@@ -738,6 +738,20 @@ if (empty($_GET['id'])) {
                                                         <span class="tag-item" data-tag="{EXPIRATION_DATE}">{EXPIRATION_DATE}</span>
                                                         <span class="tag-item" data-tag="{SALES_TAX}">{SALES_TAX}</span>
                                                         <span class="tag-item" data-tag="{TAX_PERCENT}">{TAX_PERCENT}</span>
+                                                    </div>
+                                                    <div class="form-helper">Click on any tag to insert it into the template</div>
+                                                </div>
+
+                                                <div class="form-group-modern full-width">
+                                                    <label class="form-label">Tag Name for Gift Certificates</label>
+                                                    <div class="tag-cloud">
+                                                        <span class="tag-item" data-tag="{LOCATION}">{LOCATION}</span>
+                                                        <span class="tag-item" data-tag="{GIFT_CERTIFICATE_NAME}">{GIFT_CERTIFICATE_NAME}</span>
+                                                        <span class="tag-item" data-tag="{CERTIFICATE_NO}">{CERTIFICATE_NO}</span>
+                                                        <span class="tag-item" data-tag="{GIFT_AMOUNT}">{GIFT_AMOUNT}</span>
+                                                        <span class="tag-item" data-tag="{RECIPIENT}">{RECIPIENT}</span>
+                                                        <span class="tag-item" data-tag="{NOTES}">{NOTES}</span>
+                                                        <span class="tag-item" data-tag="{PURCHASE_DATE}">{PURCHASE_DATE}</span>
                                                     </div>
                                                     <div class="form-helper">Click on any tag to insert it into the template</div>
                                                 </div>

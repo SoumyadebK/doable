@@ -15,6 +15,15 @@ use net\authorize\api\controller as AnetController;
 
 require_once('../global/config.php');
 require_once("../global/stripe-php-master/init.php");
+
+require_once("../global/dompdf/autoload.inc.php");
+
+use Dompdf\Dompdf;
+use Dompdf\Options;
+
+use Mpdf\Mpdf;
+use Mpdf\MpdfException;
+
 global $db;
 global $db_account;
 
@@ -526,9 +535,30 @@ if (!empty($_POST)) {
             $GIFT_CERTIFICATE_DATA['CREATED_BY'] = $_SESSION['PK_USER'];
             $GIFT_CERTIFICATE_DATA['CREATED_ON'] = date("Y-m-d H:i");
             $GIFT_CERTIFICATE_DATA['ACTIVE'] = 1;
-            //pre_r($GIFT_CERTIFICATE_DATA);
+
+            // 1. Insert the record FIRST so the database has the PK_LOCATION
             db_perform_account('DOA_GIFT_CERTIFICATE_MASTER', $GIFT_CERTIFICATE_DATA, 'insert');
             $PK_GIFT_CERTIFICATE_MASTER = $db_account->Insert_ID();
+
+            // 2. Get your HTML Template
+            $document_library_data = $db_account->Execute("SELECT DOA_DOCUMENT_LIBRARY.DOCUMENT_TEMPLATE FROM `DOA_DOCUMENT_LIBRARY` WHERE DOCUMENT_NAME = 'Gift Certificate' AND PK_ACCOUNT_MASTER = " . $_SESSION['PK_ACCOUNT_MASTER']);
+            $html_template = $document_library_data->fields['DOCUMENT_TEMPLATE'];
+            $location = $db->Execute("SELECT LOCATION_NAME FROM `DOA_LOCATION` WHERE PK_LOCATION = " . $_POST['PK_LOCATION']);
+            $html_template = str_replace('{LOCATION}', $location->fields['LOCATION_NAME'], $html_template);
+            $gift_certificate_setup = $db_account->Execute("SELECT GIFT_CERTIFICATE_NAME FROM `DOA_GIFT_CERTIFICATE_SETUP` WHERE PK_GIFT_CERTIFICATE_SETUP = " . $_POST['GIFT_CERTIFICATE']);
+            $html_template = str_replace('{GIFT_CERTIFICATE_NAME}', $gift_certificate_setup->fields['GIFT_CERTIFICATE_NAME'], $html_template);
+            $html_template = str_replace('{CERTIFICATE_NO}', $_POST['UNIQUE_ID'], $html_template);
+            $html_template = str_replace('{GIFT_AMOUNT}', $_POST['AMOUNT'], $html_template);
+            $html_template = str_replace('{RECIPIENT}', $_POST['TO'] . " " . $_POST['LAST_NAME'], $html_template);
+            $html_template = str_replace('{NOTES}', $_POST['GIFT_NOTE'], $html_template);
+            $html_template = str_replace('{PURCHASE_DATE}', $_POST['DATE_OF_PURCHASE'], $html_template);
+
+            // 3. Generate the PDF (NOW that the record exists in the DB with PK_LOCATION)
+            $PDF_LINK = generatePdf($html_template, $PK_GIFT_CERTIFICATE_MASTER);
+
+            // 4. Update the record with the PDF Link
+            $UPDATE_PDF_DATA = ['GIFT_CERTIFICATE_PDF' => $PDF_LINK];
+            db_perform_account('DOA_GIFT_CERTIFICATE_MASTER', $UPDATE_PDF_DATA, 'update', " PK_GIFT_CERTIFICATE_MASTER = '$PK_GIFT_CERTIFICATE_MASTER'");
 
             $RECEIPT_NUMBER = generateReceiptNumber(0);
             $PAYMENT_DATA['PK_ENROLLMENT_MASTER'] = 0;
@@ -569,6 +599,43 @@ if (!empty($_POST)) {
 
         header('location:all_gift_certificates.php');
     }
+}
+
+
+function generatePdf($html, $PK_GIFT_CERTIFICATE_MASTER): string
+{
+    global $upload_path;
+    global $master_database;
+    global $db_account;
+    require_once('../global/vendor/autoload.php');
+
+    $mpdf = new Mpdf([
+        'mode' => 'utf-8',
+        'format' => 'A4',
+    ]);
+
+    // REMOVED $style . from here. Also removed AddPage() to stop blank pages.
+    $mpdf->WriteHTML($html);
+
+    if (!file_exists('../' . $upload_path . '/gift_certificate_pdf/')) {
+        mkdir('../' . $upload_path . '/gift_certificate_pdf/', 0777, true);
+        chmod('../' . $upload_path . '/gift_certificate_pdf/', 0777);
+    }
+
+    $gift_certificate_location = $db_account->Execute("SELECT DOA_LOCATION.LOCATION_CODE FROM DOA_GIFT_CERTIFICATE_MASTER LEFT JOIN $master_database.DOA_LOCATION AS DOA_LOCATION ON DOA_LOCATION.PK_LOCATION = DOA_GIFT_CERTIFICATE_MASTER.PK_LOCATION WHERE PK_GIFT_CERTIFICATE_MASTER = '$PK_GIFT_CERTIFICATE_MASTER'");
+
+    // Add safety check in case LOCATION_CODE is null
+    $LOCATION_CODE = $gift_certificate_location->fields['LOCATION_CODE'] ?: 'DEFAULT';
+
+    if (!file_exists('../' . $upload_path . '/gift_certificate_pdf/' . $LOCATION_CODE . '/')) {
+        mkdir('../' . $upload_path . '/gift_certificate_pdf/' . $LOCATION_CODE . '/', 0777, true);
+        chmod('../' . $upload_path . '/gift_certificate_pdf/' . $LOCATION_CODE . '/', 0777);
+    }
+
+    $file_name = "gift_certificate_" . generateSecureToken(16) . ".pdf";
+    $mpdf->Output('../' . $upload_path . '/gift_certificate_pdf/' . $LOCATION_CODE . '/' . $file_name, 'F');
+
+    return $LOCATION_CODE . '/' . $file_name;
 }
 
 ?>
