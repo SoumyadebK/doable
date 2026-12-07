@@ -90,7 +90,7 @@ if ($selected_primary_location->RecordCount() > 0) {
             <div class="col-6">
                 <div class="label">Country</div>
                 <div class="value">
-                    <select class="form-control" name="PK_COUNTRY" id="PK_COUNTRY" onChange="fetch_state(this.value)" required>
+                    <select class="form-control" name="PK_COUNTRY" id="PK_COUNTRY" onChange="fetch_state_customer_edit(this.value)" required>
                         <option>Select Country</option>
                         <?php
                         $row = $db->Execute("SELECT PK_COUNTRY,COUNTRY_NAME FROM DOA_COUNTRY WHERE ACTIVE = 1 ORDER BY PK_COUNTRY");
@@ -103,7 +103,7 @@ if ($selected_primary_location->RecordCount() > 0) {
             </div>
             <div class="col-6">
                 <div class="label">State</div>
-                <div class="value">
+                <div class="value" id="State_div">
                     <select class="form-control" name="PK_STATES" id="PK_STATES" required>
                         <option>Select State</option>
                         <?php
@@ -133,6 +133,23 @@ if ($selected_primary_location->RecordCount() > 0) {
 </div>
 
 <script>
+    function fetch_state_customer_edit(PK_COUNTRY) {
+        jQuery(document).ready(function() {
+            let data = "PK_COUNTRY=" + PK_COUNTRY + "&PK_STATES=<?= $PK_STATES; ?>";
+            let value = $.ajax({
+                url: "ajax/state.php",
+                type: "POST",
+                data: data,
+                async: false,
+                cache: false,
+                success: function(result) {
+                    document.getElementById('State_div').innerHTML = result;
+                }
+            }).responseText;
+        });
+    }
+
+
     $(document).on('submit', '#edit_customer_address_form', function() {
         event.preventDefault();
         var formData = new FormData(this);

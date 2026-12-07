@@ -148,5 +148,5 @@ $CANCEL_FUTURE_APPOINTMENT = $_GET['CANCEL_FUTURE_APPOINTMENT'];
     </tbody>
 </table>
 
-<input type="hidden" id="TOTAL_POSITIVE_BALANCE" name="TOTAL_POSITIVE_BALANCE" value="<?= $total_positive_balance ?>">
-<input type="hidden" id="TOTAL_NEGATIVE_BALANCE" name="TOTAL_NEGATIVE_BALANCE" value="<?= $total_negative_balance ?>">
+<input type="hidden" id="TOTAL_POSITIVE_BALANCE" name="TOTAL_POSITIVE_BALANCE" value="<?= ($total_positive_balance + ($total_positive_balance * ($SALES_TAX_PERCENT / 100))) ?>">
+<input type="hidden" id="TOTAL_NEGATIVE_BALANCE" name="TOTAL_NEGATIVE_BALANCE" value="<?= ($total_negative_balance + ($total_negative_balance * ($SALES_TAX_PERCENT / 100))) ?>">
