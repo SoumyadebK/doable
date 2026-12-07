@@ -75,6 +75,7 @@ $query = "SELECT DOA_GIFT_CERTIFICATE_MASTER.PK_GIFT_CERTIFICATE_MASTER,
             DOA_GIFT_CERTIFICATE_MASTER.SENDER,
             DOA_GIFT_CERTIFICATE_MASTER.GIFT_NOTE,
             DOA_GIFT_CERTIFICATE_MASTER.UNIQUE_ID,
+            DOA_GIFT_CERTIFICATE_MASTER.GIFT_CERTIFICATE_PDF,
             DOA_GIFT_CERTIFICATE_MASTER.EMAIL_ID,
             DOA_GIFT_CERTIFICATE_MASTER.PHONE_NO,
             DOA_GIFT_CERTIFICATE_MASTER.PK_LOCATION,
@@ -412,6 +413,7 @@ $redeemed_count = $redeemed_count_result->fields['total'];
                                         $from = $gift_certificates->fields['SENDER'];
                                         $gift_note = $gift_certificates->fields['GIFT_NOTE'];
                                         $unique_id = $gift_certificates->fields['UNIQUE_ID'];
+                                        $gift_certificate_pdf = $gift_certificates->fields['GIFT_CERTIFICATE_PDF'];
                                         $email_id = $gift_certificates->fields['EMAIL_ID'];
                                         $phone_no = $gift_certificates->fields['PHONE_NO'];
 
@@ -509,6 +511,9 @@ $redeemed_count = $redeemed_count_result->fields['total'];
                                                     <a href="gift_certificate_pdf.php?id=<?= $PK_GIFT_CERTIFICATE_MASTER ?>" target="_blank" title="Download PDF">
                                                         <i class="bi bi-download"></i>
                                                     </a>
+                                                    <!-- <a href="<?= $upload_path ?>/gift_certificate_pdf/<?= $gift_certificate_pdf ?>" target="_blank" title="Download PDF">
+                                                        <i class="bi bi-download"></i>
+                                                    </a> -->
                                                     <a href="generate_receipt_pdf.php?master_id=<?= $paymentData->fields['PK_ENROLLMENT_MASTER'] ?>&ledger_id=<?= $paymentData->fields['PK_ENROLLMENT_LEDGER'] ?>&receipt=<?= $paymentData->fields['RECEIPT_NUMBER'] ?>" target="_blank" title="View Receipt">
                                                         <i class="bi bi-receipt"></i>
                                                     </a>
