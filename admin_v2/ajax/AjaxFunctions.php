@@ -1555,7 +1555,7 @@ function saveLocationData($RESPONSE_DATA)
                     'LAST_NAME'  => '(' . ($RESPONSE_DATA['LOCATION_CODE'] ?? '') . ')',
                     'EMAIL_ID'   => $RESPONSE_DATA['EMAIL'] ?? '',
                     'ACTIVE'     => 1,
-                    'USER_ID'    => $RESPONSE_DATA['LOCATION_CODE'] ?? '',
+                    'USER_ID'    => $RESPONSE_DATA['EMAIL'] ?? '',
                     'PASSWORD'   => 'Password@123',   // see note 4
                 ];
 
@@ -1592,9 +1592,13 @@ function saveLocationData($RESPONSE_DATA)
                         $LOCATION_DATA['FOCUSBIZ_ACCESS_TOKEN'] = $focusbizResponse->ACCESS_TOKEN;
                     } else {
                         error_log('FocusBiz API: unexpected response: ' . $return_data);
+                        echo json_encode(['success' => false, 'message' => 'FocusBiz API: unexpected response.' . $return_data]);
+                        exit;
                     }
                 } else {
                     error_log("FocusBiz API error (HTTP $httpCode): " . $err . ' ' . (string) $return_data);
+                    echo json_encode(['success' => false, 'message' => "FocusBiz API error (HTTP $httpCode): " . $err . ' ' . (string) $return_data]);
+                    exit;
                 }
             }
         } else {
@@ -5553,26 +5557,23 @@ function mailGiftCertificate($RESPONSE_DATA)
     $email = $gift_certificate_data->fields['EMAIL_ID'];
     $receiver_name = $gift_certificate_data->fields['RECIPIENT'] . ' ' . $gift_certificate_data->fields['LAST_NAME'];
     $SENDER = $gift_certificate_data->fields['SENDER'];
+    $GIFT_CERTIFICATE_PDF = $gift_certificate_data->fields['GIFT_CERTIFICATE_PDF'];
 
     $locationData = $db->Execute("SELECT * FROM `DOA_LOCATION` WHERE `PK_LOCATION` = '$PK_LOCATION'");
     $location_name = $locationData->fields['LOCATION_NAME'];
 
-    // --- Get the HTML ---
-    $_GET['id'] = $PK_GIFT_CERTIFICATE_MASTER;
-    ob_start();
-    include('gift_certificate_pdf.php');
-    $html = ob_get_clean();
+    // --- Path of the saved PDF (adjust folder and file name to match how you saved it) ---
+    //$pdf_path = $upload_path . "/gift_certificate_pdf/" . $GIFT_CERTIFICATE_PDF;
 
-    // --- Convert HTML to PDF ---
-    $options = new Options();
-    $options->set('isRemoteEnabled', true);   // allows images/CSS loaded by URL
-    $options->set('defaultFont', 'DejaVu Sans');
+    $pdf_path = realpath(__DIR__ . '/../../' . $upload_path . '/gift_certificate_pdf/' . $GIFT_CERTIFICATE_PDF);
 
-    $dompdf = new Dompdf($options);
-    $dompdf->loadHtml($html);
-    $dompdf->setPaper('A4', 'portrait');     // change to portrait if needed
-    $dompdf->render();
-    $pdf_content = $dompdf->output();         // PDF as a string
+    if (!is_file($pdf_path) || !is_readable($pdf_path)) {
+        echo json_encode([
+            'status'  => 'error',
+            'message' => 'PDF file not found or not readable: '
+        ]);
+        return;
+    }
 
     $locationSmtpSetting = getLocationSmtpSetting($PK_LOCATION);
 
@@ -5600,8 +5601,11 @@ function mailGiftCertificate($RESPONSE_DATA)
     $mail->IsHTML(true);
     $mail->Body       = 'Hello ' . $receiver_name . ',<br><br>Please find your gift certificate attached.';
 
-    // Attach the PDF straight from memory
-    $mail->AddStringAttachment($pdf_content, 'gift_certificate_' . $PK_GIFT_CERTIFICATE_MASTER . '.pdf', 'base64', 'application/pdf');
+    // Attach the saved file
+    $mail->AddAttachment($pdf_path, 'Gift_Certificate.pdf');
+
+    /* // Attach the PDF straight from memory
+    $mail->AddStringAttachment($pdf_content, 'gift_certificate_' . $PK_GIFT_CERTIFICATE_MASTER . '.pdf', 'base64', 'application/pdf'); */
 
     try {
         if ($mail->Send()) {
