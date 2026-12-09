@@ -9,8 +9,8 @@ if ($_SERVER['HTTP_HOST'] == 'localhost') {
 
 $LOCATIONS = explode(',', $_SESSION['DEFAULT_LOCATION_ID']);
 if (count($LOCATIONS) == 1) {
-    $location_data = $db->Execute("SELECT FOCUSBIZ_API_KEY FROM DOA_LOCATION WHERE PK_LOCATION = " . $LOCATIONS[0]);
-    $FOCUSBIZ_API_KEY = ($location_data->RecordCount() > 0) ? $location_data->fields['FOCUSBIZ_API_KEY'] : '';
+    $location_data = $db->Execute("SELECT FOCUSBIZ_ACCESS_TOKEN FROM DOA_LOCATION WHERE PK_LOCATION = " . $LOCATIONS[0]);
+    $FOCUSBIZ_ACCESS_TOKEN = ($location_data->RecordCount() > 0) ? $location_data->fields['FOCUSBIZ_ACCESS_TOKEN'] : '';
 }
 ?>
 <style>
@@ -364,9 +364,9 @@ if (count($LOCATIONS) == 1) {
 
         <div class="d-flex align-items-center" style="gap: 1.2rem !important;">
 
-            <?php if (($_SESSION['TICKET_SYSTEM_ACCESS'] == 1) && (count($LOCATIONS) == 1) && ($FOCUSBIZ_API_KEY != null && $FOCUSBIZ_API_KEY != '')): ?>
+            <?php if (($_SESSION['TICKET_SYSTEM_ACCESS'] == 1) && (count($LOCATIONS) == 1) && ($FOCUSBIZ_ACCESS_TOKEN != null && $FOCUSBIZ_ACCESS_TOKEN != '')): ?>
                 <div class="topbar-item d-none d-sm-flex">
-                    <a class="top-bar-icon" target="_blank" href="https://focusbiz.com/sso.php?t=<?= $FOCUSBIZ_API_KEY ?>" style="margin-top: 4px;">
+                    <a class="top-bar-icon" target="_blank" href="https://focusbiz.com/sso.php?t=<?= $FOCUSBIZ_ACCESS_TOKEN ?>" style="margin-top: 4px;">
                         <i class="fa fa-ticket" aria-hidden="true" style="font-size: 22px;"></i>
                     </a>
                 </div>

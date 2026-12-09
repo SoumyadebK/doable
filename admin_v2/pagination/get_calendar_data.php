@@ -31,7 +31,7 @@ try {
     $EVENT_DATE_CONDITION = '';
 }
 
-$appointment_status = empty($_POST['STATUS_CODE']) ? '1, 2, 3, 5, 7, 8' : $_POST['STATUS_CODE'];
+$appointment_status = empty($_POST['STATUS_CODE']) ? '1, 2, 3, 4, 5, 7, 8' : $_POST['STATUS_CODE'];
 
 $appointment_type = '';
 $APPOINTMENT_TYPE_QUERY = " AND DOA_APPOINTMENT_MASTER.APPOINTMENT_TYPE IN (''NORMAL'', ''AD-HOC'', ''GROUP'', ''DEMO'') ";

@@ -1570,6 +1570,7 @@ function getLocationSmtpSetting($PK_LOCATION)
     global $db;
     $location_data = $db->Execute("SELECT * FROM DOA_LOCATION WHERE PK_LOCATION = $PK_LOCATION");
     return [
+        'LOCATION_NAME' => $location_data->fields['LOCATION_NAME'],
         'SMTP_HOST' => $location_data->fields['SMTP_HOST'],
         'SMTP_PORT' => $location_data->fields['SMTP_PORT'],
         'SMTP_USERNAME' => $location_data->fields['SMTP_USERNAME'],
@@ -1653,4 +1654,52 @@ function getSessionCost($finalAmount, $totalSessions, $sessionNumber)
         return $base;
     }
     return round($finalAmount - $base * ($totalSessions - 1), 2);
+}
+
+
+function sendEmail($PK_LOCATION, $to_email, $receiver_name, $subject, $body)
+{
+
+    require_once('phpmailer/class.phpmailer.php');
+
+    $locationSmtpSetting = getLocationSmtpSetting($PK_LOCATION);
+
+    $locationName = $locationSmtpSetting['LOCATION_NAME'];
+    $hostname = $locationSmtpSetting['SMTP_HOST'];
+    $port = $locationSmtpSetting['SMTP_PORT'];
+    $userName = $locationSmtpSetting['SMTP_USERNAME'];
+    $SendingPwd = $locationSmtpSetting['SMTP_PASSWORD'];
+
+
+    $mail = new PHPMailer();
+    $mail->IsSMTP();
+    $mail->SMTPDebug = 0;
+    $mail->Debugoutput = 'html';
+    $mail->IsHTML(true);
+    $mail->Host = $hostname;
+    $mail->Port = $port;
+    $mail->SMTPSecure = ($port == 465) ? 'ssl' : 'tls';
+    $mail->SMTPAuth = true;
+    $mail->Username = $userName;
+    $mail->Password = $SendingPwd;
+    $mail->setFrom($userName, $locationName);
+    $mail->addAddress($to_email, $receiver_name);
+    $mail->Subject = $subject;
+    $mail->IsHTML(true);
+
+    $mail->Body = $body;
+
+    try {
+        if ($mail->Send()) {
+            $return_data['status'] = 'success';
+            $return_data['message'] = "Email sent successfully to $to_email";
+        } else {
+            $return_data['status'] = 'error';
+            $return_data['message'] = "Email sending failed to $to_email";
+        }
+    } catch (phpmailerException $e) {
+        $return_data['status'] = 'error';
+        $return_data['message'] = "Error : " . $e->getMessage();
+    }
+    return $return_data;
 }

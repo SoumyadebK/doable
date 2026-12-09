@@ -101,6 +101,8 @@ if ($APPOINTMENT_TYPE == 'group_class') {
         }
     }
 
+
+
     $PK_APPOINTMENT_STATUS = $_POST['PK_APPOINTMENT_STATUS_NEW'] ?? $_POST['PK_APPOINTMENT_STATUS_OLD'];
     $START_TIME = $_POST['START_TIME'];
 
