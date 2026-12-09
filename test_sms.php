@@ -108,6 +108,12 @@ if (!empty($_POST) && $_POST['function'] == 'check_status') {
     }
 }
 
+if (!empty($_POST) && $_POST['function'] == 'send_email') {
+    $PK_LOCATION = 13; // Replace with the actual location ID
+    $to_email = $_POST['to_email']; // Get the email address from the form input
+    $response = sendEmail($PK_LOCATION, $to_email, 'Soumyadeb Karmakar', 'For Test', 'This is a test email.');
+    pre_r($response);
+}
 
 ?>
 <br><br>
@@ -132,6 +138,16 @@ if (!empty($_POST) && $_POST['function'] == 'check_status') {
     <input type="hidden" name="function" value="check_status">
     <label for="msg_id">Message SID:</label>
     <input type="text" id="msg_id" name="msg_id" required>
+    <br><br>
+    <input type="submit" value="Check Status">
+</form>
+
+<br><br><br><br><br><br><br><br><br><br>
+<h3>Enter email details to send a test email</h3>
+<form method="POST" action="test_sms.php">
+    <input type="hidden" name="function" value="send_email">
+    <label for="to_email">To Email:</label>
+    <input type="email" id="to_email" name="to_email" required>
     <br><br>
     <input type="submit" value="Check Status">
 </form>
