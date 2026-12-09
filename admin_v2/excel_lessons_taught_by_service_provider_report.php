@@ -132,7 +132,8 @@ $enrollment_types = [
     5 => 'Pre Original',
     2 => 'Original',
     9 => 'Extension',
-    13 => 'Renewal'
+    13 => 'Renewal',
+    35 => 'Demo'
 ];
 
 // Get all service providers
@@ -152,6 +153,7 @@ $grand_totals = [
     'original' => ['lessons' => 0, 'customers' => 0],
     'extension' => ['lessons' => 0, 'customers' => 0],
     'renewal' => ['lessons' => 0, 'customers' => 0],
+    'demo' => ['lessons' => 0, 'customers' => 0],
     'group' => ['lessons' => 0, 'customers' => 0],
     'total_lessons' => 0,
     'total_customers' => 0
@@ -176,6 +178,7 @@ while (!$providers_query->EOF) {
         'original' => ['lessons' => 0, 'customers' => [], 'sessions' => []],
         'extension' => ['lessons' => 0, 'customers' => [], 'sessions' => []],
         'renewal' => ['lessons' => 0, 'customers' => [], 'sessions' => []],
+        'demo' => ['lessons' => 0, 'customers' => [], 'sessions' => []],
         'group' => ['lessons' => 0, 'customers' => 0, 'sessions' => []]
     ];
 
@@ -348,6 +351,7 @@ while (!$providers_query->EOF) {
         $provider_data['original']['lessons'] +
         $provider_data['extension']['lessons'] +
         $provider_data['renewal']['lessons'] +
+        $provider_data['demo']['lessons'] +
         $group_lesson_count +
         $to_do_lesson_count;
 
@@ -355,6 +359,7 @@ while (!$providers_query->EOF) {
         count($provider_data['original']['customers']) +
         count($provider_data['extension']['customers']) +
         count($provider_data['renewal']['customers']) +
+        count($provider_data['demo']['customers']) +
         $group_customer_count +
         $to_do_customer_count;
 
@@ -365,6 +370,7 @@ while (!$providers_query->EOF) {
     $provider_data['original']['customer_count'] = count($provider_data['original']['customers']);
     $provider_data['extension']['customer_count'] = count($provider_data['extension']['customers']);
     $provider_data['renewal']['customer_count'] = count($provider_data['renewal']['customers']);
+    $provider_data['demo']['customer_count'] = count($provider_data['demo']['customers']);
     $provider_data['to_do']['customer_count'] = count($provider_data['to_do']['customers']);
 
     $all_providers_data[] = $provider_data;
@@ -377,6 +383,7 @@ $grand_totals['total_lessons'] = $grand_totals['pre_original']['lessons'] +
     $grand_totals['original']['lessons'] +
     $grand_totals['extension']['lessons'] +
     $grand_totals['renewal']['lessons'] +
+    $grand_totals['demo']['lessons'] +
     $grand_totals['group']['lessons'] +
     $grand_totals['to_do']['lessons'];
 
@@ -384,6 +391,7 @@ $grand_totals['total_customers'] = $grand_totals['pre_original']['customers'] +
     $grand_totals['original']['customers'] +
     $grand_totals['extension']['customers'] +
     $grand_totals['renewal']['customers'] +
+    $grand_totals['demo']['customers'] +
     $grand_totals['group']['customers'] +
     $grand_totals['to_do']['customers'];
 
@@ -401,11 +409,12 @@ $objPHPExcel->getActiveSheet()->setCellValue("B$current_row", "Pre Original");
 $objPHPExcel->getActiveSheet()->setCellValue("C$current_row", "Original");
 $objPHPExcel->getActiveSheet()->setCellValue("D$current_row", "Extension");
 $objPHPExcel->getActiveSheet()->setCellValue("E$current_row", "Renewal");
-$objPHPExcel->getActiveSheet()->setCellValue("F$current_row", "Group");
-$objPHPExcel->getActiveSheet()->setCellValue("G$current_row", "To Do");
-$objPHPExcel->getActiveSheet()->setCellValue("H$current_row", "TOTAL");
-$objPHPExcel->getActiveSheet()->getStyle("A$current_row:H$current_row")->getFont()->setBold(true);
-$objPHPExcel->getActiveSheet()->getStyle("A$current_row:H$current_row")->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
+$objPHPExcel->getActiveSheet()->setCellValue("F$current_row", "Demo");
+$objPHPExcel->getActiveSheet()->setCellValue("G$current_row", "Group");
+$objPHPExcel->getActiveSheet()->setCellValue("H$current_row", "To Do");
+$objPHPExcel->getActiveSheet()->setCellValue("I$current_row", "TOTAL");
+$objPHPExcel->getActiveSheet()->getStyle("A$current_row:I$current_row")->getFont()->setBold(true);
+$objPHPExcel->getActiveSheet()->getStyle("A$current_row:I$current_row")->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
 $current_row++;
 
 // Total Lessons row
@@ -414,12 +423,13 @@ $objPHPExcel->getActiveSheet()->setCellValue("B$current_row", $grand_totals['pre
 $objPHPExcel->getActiveSheet()->setCellValue("C$current_row", $grand_totals['original']['lessons']);
 $objPHPExcel->getActiveSheet()->setCellValue("D$current_row", $grand_totals['extension']['lessons']);
 $objPHPExcel->getActiveSheet()->setCellValue("E$current_row", $grand_totals['renewal']['lessons']);
-$objPHPExcel->getActiveSheet()->setCellValue("F$current_row", $grand_totals['group']['lessons']);
-$objPHPExcel->getActiveSheet()->setCellValue("G$current_row", $grand_totals['to_do']['lessons']);
-$objPHPExcel->getActiveSheet()->setCellValue("H$current_row", $grand_totals['total_lessons']);
+$objPHPExcel->getActiveSheet()->setCellValue("F$current_row", $grand_totals['demo']['lessons']);
+$objPHPExcel->getActiveSheet()->setCellValue("G$current_row", $grand_totals['group']['lessons']);
+$objPHPExcel->getActiveSheet()->setCellValue("H$current_row", $grand_totals['to_do']['lessons']);
+$objPHPExcel->getActiveSheet()->setCellValue("I$current_row", $grand_totals['total_lessons']);
 $objPHPExcel->getActiveSheet()->getStyle("A$current_row")->getFont()->setBold(true);
-$objPHPExcel->getActiveSheet()->getStyle("H$current_row")->getFont()->setBold(true);
-$objPHPExcel->getActiveSheet()->getStyle("A$current_row:H$current_row")->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
+$objPHPExcel->getActiveSheet()->getStyle("I$current_row")->getFont()->setBold(true);
+$objPHPExcel->getActiveSheet()->getStyle("A$current_row:I$current_row")->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
 $current_row++;
 
 // Total Customers row
@@ -428,16 +438,17 @@ $objPHPExcel->getActiveSheet()->setCellValue("B$current_row", $grand_totals['pre
 $objPHPExcel->getActiveSheet()->setCellValue("C$current_row", $grand_totals['original']['customers']);
 $objPHPExcel->getActiveSheet()->setCellValue("D$current_row", $grand_totals['extension']['customers']);
 $objPHPExcel->getActiveSheet()->setCellValue("E$current_row", $grand_totals['renewal']['customers']);
-$objPHPExcel->getActiveSheet()->setCellValue("F$current_row", $grand_totals['group']['customers']);
-$objPHPExcel->getActiveSheet()->setCellValue("G$current_row", $grand_totals['to_do']['customers']);
-$objPHPExcel->getActiveSheet()->setCellValue("H$current_row", $grand_totals['total_customers']);
+$objPHPExcel->getActiveSheet()->setCellValue("F$current_row", $grand_totals['demo']['customers']);
+$objPHPExcel->getActiveSheet()->setCellValue("G$current_row", $grand_totals['group']['customers']);
+$objPHPExcel->getActiveSheet()->setCellValue("H$current_row", $grand_totals['to_do']['customers']);
+$objPHPExcel->getActiveSheet()->setCellValue("I$current_row", $grand_totals['total_customers']);
 $objPHPExcel->getActiveSheet()->getStyle("A$current_row")->getFont()->setBold(true);
-$objPHPExcel->getActiveSheet()->getStyle("H$current_row")->getFont()->setBold(true);
-$objPHPExcel->getActiveSheet()->getStyle("A$current_row:H$current_row")->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
+$objPHPExcel->getActiveSheet()->getStyle("I$current_row")->getFont()->setBold(true);
+$objPHPExcel->getActiveSheet()->getStyle("A$current_row:I$current_row")->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
 $current_row += 2;
 
 // Apply borders to summary table
-$objPHPExcel->getActiveSheet()->getStyle("A" . $summary_start_row . ":H" . ($current_row - 1))->applyFromArray($borderStyle);
+$objPHPExcel->getActiveSheet()->getStyle("A" . $summary_start_row . ":I" . ($current_row - 1))->applyFromArray($borderStyle);
 
 // ========== PROVIDER TABLES ==========
 foreach ($all_providers_data as $provider_data) {
@@ -508,6 +519,20 @@ foreach ($all_providers_data as $provider_data) {
     $session_text = !empty($provider_data['renewal']['sessions']) ? implode("\n", array_slice($provider_data['renewal']['sessions'], 0, 100)) : 'None';
     if (count($provider_data['renewal']['sessions']) > 100) {
         $session_text .= "\n... and " . (count($provider_data['renewal']['sessions']) - 100) . " more";
+    }
+    $objPHPExcel->getActiveSheet()->mergeCells("D$current_row:H$current_row");
+    $objPHPExcel->getActiveSheet()->setCellValue("D$current_row", $session_text);
+    $objPHPExcel->getActiveSheet()->getStyle("D$current_row")->getAlignment()->setWrapText(true);
+    $objPHPExcel->getActiveSheet()->getStyle("A$current_row:C$current_row")->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
+    $current_row++;
+
+    // Demo Lessons
+    $objPHPExcel->getActiveSheet()->setCellValue("A$current_row", "Demo Lessons");
+    $objPHPExcel->getActiveSheet()->setCellValue("B$current_row", $provider_data['demo']['lessons']);
+    $objPHPExcel->getActiveSheet()->setCellValue("C$current_row", $provider_data['demo']['customers']);
+    $session_text = !empty($provider_data['demo']['sessions']) ? implode("\n", array_slice($provider_data['demo']['sessions'], 0, 100)) : 'None';
+    if (count($provider_data['demo']['sessions']) > 100) {
+        $session_text .= "\n... and " . (count($provider_data['demo']['sessions']) - 100) . " more";
     }
     $objPHPExcel->getActiveSheet()->mergeCells("D$current_row:H$current_row");
     $objPHPExcel->getActiveSheet()->setCellValue("D$current_row", $session_text);
