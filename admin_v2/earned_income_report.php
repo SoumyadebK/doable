@@ -208,10 +208,10 @@ if (!empty($_GET['START_DATE'])) {
 
                                                 // 5. Get Amount and Tax from DOA_ENROLLMENT_BILLING
                                                 $price = $db_account->Execute("SELECT PRICE_PER_SESSION FROM DOA_ENROLLMENT_SERVICE WHERE PK_ENROLLMENT_MASTER = " . $enrollment_master_id);
-                                                $billing = $db_account->Execute("SELECT TOTAL_AMOUNT, SALES_TAX FROM DOA_ENROLLMENT_BILLING WHERE PK_ENROLLMENT_MASTER = " . $enrollment_master_id);
+                                                $billing = $db_account->Execute("SELECT TOTAL_AMOUNT, SALES_TAX, SALES_TAX_PERCENT FROM DOA_ENROLLMENT_BILLING WHERE PK_ENROLLMENT_MASTER = " . $enrollment_master_id);
 
                                                 $amount = ($price->RecordCount() > 0) ? $price->fields['PRICE_PER_SESSION'] : 0;
-                                                $tax = ($billing->RecordCount() > 0) ? $billing->fields['SALES_TAX'] : 0;
+                                                $tax = ($billing->RecordCount() > 0) ? ($amount * $billing->fields['SALES_TAX_PERCENT'] / 100) : 0;
                                                 $total_enrollment_amount = ($billing->RecordCount() > 0) ? $billing->fields['TOTAL_AMOUNT'] : 0;
 
                                                 // Add to totals
