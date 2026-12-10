@@ -1444,6 +1444,10 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                         }
                     }
 
+                    if (event_data.status == 'N') {
+                        $(element).find(".fc-time").append('<i class="fa fa-circle" aria-hidden="true" style="color: red; margin-left: 5px;"></i>');
+                    }
+
                     if (event_data.paid_status) {
                         if (event_data.paid_status === ' (Unpaid)') {
                             $(element).find(".fc-title").append('<br><span style="color: #ff0000; font-weight: bold;">' + event_data.paid_status + '</span>');
@@ -1457,10 +1461,6 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                             $(element).append('<span class="fc-co-badge"><i class="fa fa-circle" aria-hidden="true" style="color: #39b54a;"></i></span>');
                         }
                     }
-
-
-
-
 
                     const el = info.el;
 

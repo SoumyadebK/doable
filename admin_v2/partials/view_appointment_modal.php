@@ -111,7 +111,7 @@ if ($TYPE == 'appointment') {
     }
 ?>
     <!-- Appointment Details -->
-    <form class="mb-0 edit_appointment_form" id="edit_appointment_form" action="partials/store/update_appointment_data.php" method="post" enctype="multipart/form-data">
+    <form class="mb-0 edit_appointment_form" id="edit_appointment_form" method="post" enctype="multipart/form-data" onsubmit="return updateAppointment(event);">
         <div class="appointment-profile d-flex pb-0 mb-3">
             <div class="d-flex align-items-center gap-3 f12 theme-text-light">
                 <?php
@@ -333,6 +333,7 @@ if ($TYPE == 'appointment') {
         <input type="hidden" name="APPOINTMENT_TYPE" class="APPOINTMENT_TYPE" value="<?= $TYPE ?>">
         <input type="hidden" name="START_TIME" id="START_TIME" value="<?= $START_TIME ?>">
         <input type="hidden" name="END_TIME" id="END_TIME" value="<?= $END_TIME ?>">
+        <input type="hidden" name="IS_CONFIRMATION" id="IS_CONFIRMATION" value="0">
         <div class="row mb-2 align-items-center mt-3">
             <div class="col-4 col-md-4">
                 <div class="d-flex gap-2 align-items-center">
@@ -622,7 +623,6 @@ if ($TYPE == 'appointment') {
                 </div>
             </div>
         </div>
-
     </form>
     <!-- End Appointment Details -->
 
@@ -662,6 +662,57 @@ if ($TYPE == 'appointment') {
             } else {
                 $('#IS_CHARGED').val(0);
             }
+        }
+
+        function updateAppointment(e) {
+            e.preventDefault();
+
+            var form = $('#edit_appointment_form')[0];
+            var formData = new FormData(form);
+
+            $.ajax({
+                url: 'partials/store/update_appointment_data.php',
+                type: 'POST',
+                data: formData,
+                dataType: 'json',
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    if (response.status === 'success') {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success',
+                            text: response.message,
+                            showConfirmButton: false,
+                            timer: 2000
+                        }).then(() => {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Warning',
+                            text: response.message,
+                            showCancelButton: true,
+                            confirmButtonText: 'Yes',
+                            cancelButtonText: 'No',
+                            confirmButtonColor: '#3085d6',
+                            cancelButtonColor: '#d33',
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                $('#edit_appointment_form #IS_CONFIRMATION').val(1);
+                                updateAppointment(e);
+                            }
+                        });
+                    }
+
+                },
+                error: function(xhr, status, error) {
+                    console.log(error);
+                }
+            });
+
+            return false;
         }
     </script>
 <?php } elseif ($TYPE == 'group_class') {

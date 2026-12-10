@@ -62,6 +62,8 @@ if ($APPOINTMENT_TYPE == 'group_class') {
         $APPOINTMENT_STATUS_HISTORY_DATA['TIME_STAMP'] = date("Y-m-d H:i");
         db_perform_account('DOA_APPOINTMENT_STATUS_HISTORY', $APPOINTMENT_STATUS_HISTORY_DATA, 'insert');
     }
+
+    header("location:../../calendar.php?date=" . $_POST['APPOINTMENT_DATE']);
 } elseif ($APPOINTMENT_TYPE == 'special_appointment') {
     $PK_SPECIAL_APPOINTMENT = $_POST['PK_SPECIAL_APPOINTMENT'];
 
@@ -84,6 +86,8 @@ if ($APPOINTMENT_TYPE == 'group_class') {
     $SPECIAL_APPOINTMENT_DATA['EDITED_ON'] = date("Y-m-d H:i");
 
     db_perform_account('DOA_SPECIAL_APPOINTMENT', $SPECIAL_APPOINTMENT_DATA, 'update', " PK_SPECIAL_APPOINTMENT =  '$PK_SPECIAL_APPOINTMENT'");
+
+    header("location:../../calendar.php?date=" . $_POST['APPOINTMENT_DATE']);
 } else {
     if (isset($_POST['PK_ENROLLMENT_MASTER'])) {
         $PK_ENROLLMENT_MASTER_ARRAY = explode(',', $_POST['PK_ENROLLMENT_MASTER']);
@@ -100,6 +104,44 @@ if ($APPOINTMENT_TYPE == 'group_class') {
             $APPOINTMENT_DATA['PK_SERVICE_CODE'] = $PK_ENROLLMENT_MASTER_ARRAY[3];
         }
     }
+
+    $APPOINTMENT_DATE = date('Y-m-d', strtotime($_POST['APPOINTMENT_DATE']));
+    $START_TIME = date('H:i:s', strtotime($_POST['START_TIME']));
+    $END_TIME = date('H:i:s', strtotime($_POST['END_TIME']));
+    $IS_CONFIRMATION = $_POST['IS_CONFIRMATION'] ?? 0;
+    $PK_USER = $_POST['SERVICE_PROVIDER_ID'];
+
+    if ($_POST['PK_APPOINTMENT_STATUS_OLD'] == 4 && $_POST['PK_APPOINTMENT_STATUS_NEW'] != 4 && $IS_CONFIRMATION == 0) {
+        $is_other_appointment_exists = $db_account->Execute("SELECT
+                                                                AM.PK_APPOINTMENT_MASTER,
+                                                                AM.DATE,
+                                                                AM.START_TIME,
+                                                                AM.END_TIME,
+                                                                ASP.PK_USER
+                                                            FROM DOA_APPOINTMENT_MASTER AS AM
+                                                            INNER JOIN DOA_APPOINTMENT_SERVICE_PROVIDER AS ASP
+                                                                ON ASP.PK_APPOINTMENT_MASTER = AM.PK_APPOINTMENT_MASTER
+                                                            WHERE AM.DATE = '$APPOINTMENT_DATE'
+                                                            AND AM.PK_APPOINTMENT_MASTER != '$PK_APPOINTMENT_MASTER'
+                                                            AND ASP.PK_USER = '$PK_USER'
+                                                            AND AM.START_TIME < '$END_TIME'
+                                                            AND AM.END_TIME > '$START_TIME'
+                                                            AND AM.STATUS = 'A'
+                                                            AND AM.ACTIVE = 1
+                                                            AND AM.PK_APPOINTMENT_STATUS != 6");
+        if ($is_other_appointment_exists->RecordCount() > 0) {
+            $service_provider_data = $db->Execute("SELECT FIRST_NAME, LAST_NAME FROM DOA_USERS WHERE PK_USER = '$PK_USER'");
+            $appointment_customer = $db_account->Execute("SELECT PK_USER_MASTER FROM DOA_APPOINTMENT_CUSTOMER WHERE PK_APPOINTMENT_MASTER = '" . $is_other_appointment_exists->fields['PK_APPOINTMENT_MASTER'] . "' LIMIT 1");
+            $customer_data = $db->Execute("SELECT FIRST_NAME, LAST_NAME FROM DOA_USERS INNER JOIN DOA_USER_MASTER ON DOA_USERS.PK_USER = DOA_USER_MASTER.PK_USER WHERE DOA_USER_MASTER.PK_USER_MASTER = " . $appointment_customer->fields['PK_USER_MASTER']);
+            $return_data = array(
+                'status' => 'error',
+                'message' => $service_provider_data->fields['FIRST_NAME'] . ' ' . $service_provider_data->fields['LAST_NAME'] . ' already has ' . $customer_data->fields['FIRST_NAME'] . ' ' . $customer_data->fields['LAST_NAME'] . '  at ' . date('g:i A', strtotime($is_other_appointment_exists->fields['START_TIME'])) . '-' . date('g:i A', strtotime($is_other_appointment_exists->fields['END_TIME'])) . ' Save anyway? '
+            );
+            echo json_encode($return_data);
+            exit;
+        }
+    }
+
 
 
 
@@ -252,6 +294,10 @@ if ($APPOINTMENT_TYPE == 'group_class') {
     }
 
     adjustEnrollmentAppointment($PK_APPOINTMENT_MASTER);
-}
 
-header("location:../../calendar.php?date=" . $_POST['APPOINTMENT_DATE']);
+    $return_data = array(
+        'status' => 'success',
+        'message' => 'Appointment updated successfully.'
+    );
+    echo json_encode($return_data);
+}
