@@ -4,9 +4,10 @@ header('Access-Control-Allow-Origin: *');
 //session_start(); // ← start session ourselves before config.php does
 require_once("../../global/config.php");
 
-$account_id = $_GET['account'] ?? null;
+$account_id  = $_GET['account']  ?? null;
 $PK_LOCATION = $_GET['location'] ?? null;
-$date = $_GET['date'] ?? null;
+$date        = $_GET['date']     ?? null;
+$gender_pref = $_GET['gender']   ?? null; // 'Female', 'Male', or null/empty = any
 
 if (!$account_id) {
     $return_data['status'] = 'error';
@@ -23,7 +24,20 @@ if (!$account_id) {
         exit;
     } else {
         $location_data = $db->Execute("SELECT * FROM DOA_LOCATION WHERE ACTIVE = 1 AND PK_ACCOUNT_MASTER = " . $account_id . " AND LOCATION_CODE = '$PK_LOCATION'");
-        $PK_LOCATION = $location_data->fields['PK_LOCATION'] ?? null;
+        $PK_LOCATION   = $location_data->fields['PK_LOCATION'] ?? null;
+
+        // Resolve timezone: location first, fall back to account, then default
+        $PK_TZ = !empty($location_data->fields['PK_TIMEZONE'])
+            ? $location_data->fields['PK_TIMEZONE']
+            : ($account_data->fields['PK_TIMEZONE'] ?? null);
+        if ($PK_TZ) {
+            $tz_lookup = $db->Execute("SELECT TIMEZONE FROM DOA_TIMEZONE WHERE PK_TIMEZONE = " . (int)$PK_TZ);
+            $location_tz = (!$tz_lookup->EOF && !empty($tz_lookup->fields['TIMEZONE']))
+                ? $tz_lookup->fields['TIMEZONE']
+                : 'America/New_York';
+        } else {
+            $location_tz = 'America/New_York';
+        }
 
         $DB_NAME = $account_data->fields['DB_NAME'];
         $db_account = new queryFactory();
@@ -44,13 +58,44 @@ if (!$account_id) {
         $PK_USER_EVENING   = explode(',', $location_data->fields['PK_USER_EVENING']   ?? null);
         $PK_USER_NIGHT     = explode(',', $location_data->fields['PK_USER_NIGHT']     ?? null);
 
-        $slot_duration = '00:45:00'; // ← updated from 00:30:00
+        // Filter providers by gender preference if supplied
+        // DOA_USERS.GENDER is in the master DB
+        if (!empty($gender_pref) && in_array($gender_pref, ['Female', 'Male'])) {
+            $all_provider_ids = array_filter(array_unique(array_merge(
+                $PK_USER_MORNING, $PK_USER_AFTERNOON, $PK_USER_EVENING, $PK_USER_NIGHT
+            )));
+            $ids_safe = implode(',', array_map('intval', $all_provider_ids));
+            if ($ids_safe) {
+                $gender_safe = addslashes($gender_pref);
+                $gender_data = $db->Execute("SELECT PK_USER FROM DOA_USERS WHERE PK_USER IN ($ids_safe) AND GENDER = '$gender_safe' AND ACTIVE = 1 AND IS_DELETED = 0");
+                $gender_ids  = [];
+                while (!$gender_data->EOF) {
+                    $gender_ids[] = (string)$gender_data->fields['PK_USER'];
+                    $gender_data->MoveNext();
+                }
+                $PK_USER_MORNING   = array_intersect($PK_USER_MORNING,   $gender_ids);
+                $PK_USER_AFTERNOON = array_intersect($PK_USER_AFTERNOON, $gender_ids);
+                $PK_USER_EVENING   = array_intersect($PK_USER_EVENING,   $gender_ids);
+                $PK_USER_NIGHT     = array_intersect($PK_USER_NIGHT,     $gender_ids);
+            }
+        }
+
+        // Read slot duration from DOA_SCHEDULING_CODE (DURATION is stored in minutes)
+        $scheduling_code = $db_account->Execute("SELECT DURATION FROM DOA_SCHEDULING_CODE ORDER BY PK_SCHEDULING_CODE ASC LIMIT 1");
+        if ($scheduling_code->RecordCount() > 0 && !empty($scheduling_code->fields['DURATION'])) {
+            $duration_minutes = (int)$scheduling_code->fields['DURATION'];
+            $hours   = floor($duration_minutes / 60);
+            $minutes = $duration_minutes % 60;
+            $slot_duration = sprintf('%02d:%02d:00', $hours, $minutes);
+        } else {
+            $slot_duration = '00:45:00'; // fallback default
+        }
         $slot_data = [];
         $seen_slots = [];
         $provider_ids = array_filter(array_merge($PK_USER_MORNING, $PK_USER_AFTERNOON, $PK_USER_EVENING, $PK_USER_NIGHT));
 
         foreach ($provider_ids as $provider_id) {
-            $available_slots = getAvailableSlots($db_account, $provider_id, $PK_LOCATION, $date, $slot_duration);
+            $available_slots = getAvailableSlots($db_account, $provider_id, $PK_LOCATION, $date, $slot_duration, $location_tz);
             foreach ($available_slots as $slot) {
                 $slot_key = $slot['slot_start_time'] . '|' . $slot['slot_end_time'];
                 if (!isset($seen_slots[$slot_key])) {
@@ -61,29 +106,27 @@ if (!$account_id) {
         }
 
         // Sort all slots by start time ascending
-        usort($slot_data, function ($a, $b) {
+        usort($slot_data, function($a, $b) {
             return strcmp($a['slot_start_time'], $b['slot_start_time']);
         });
 
-        $return_data['status'] = 'success';
-        $return_data['data'] = $slot_data;
+        // Include studio's current time so the chatbot page can use it
+        // instead of the visitor's local clock for filtering past slots.
+        $studio_now_obj = new DateTime('now', new DateTimeZone($location_tz));
+        $return_data['status']     = 'success';
+        $return_data['data']       = $slot_data;
+        $return_data['studio_now'] = $studio_now_obj->format('H:i:s'); // e.g. "14:32:00"
+        $return_data['studio_tz']  = $location_tz;
         echo json_encode($return_data);
     }
 }
 
-function getAvailableSlots($db_account, $provider_id, $location_id, $date, $slot_duration)
+function getAvailableSlots($db_account, $provider_id, $location_id, $date, $slot_duration, $location_tz = 'America/New_York')
 {
-    global $db; // Use the global $db variable for the main database connection
     $provider_id   = (int)$provider_id;
     $location_id   = (int)$location_id;
     $date          = addslashes($date);
     $slot_duration = addslashes($slot_duration);
-
-    //check is holiday of not
-    $holiday_data = $db->Execute("SELECT * FROM DOA_LOCATION_HOLIDAY_LIST WHERE PK_LOCATION = $location_id AND HOLIDAY_DATE = '$date'");
-    if ($holiday_data->RecordCount() > 0) {
-        return []; // No slots available on holidays
-    }
 
     // Get provider working hours for the day
     $day_name  = strtoupper(substr(date('l', strtotime($date)), 0, 3));
@@ -117,10 +160,15 @@ function getAvailableSlots($db_account, $provider_id, $location_id, $date, $slot
     $work_end   = strtotime("$date " . $hours['WORK_END']);
     $duration   = strtotime("1970-01-01 $slot_duration UTC") - strtotime("1970-01-01 00:00:00 UTC");
 
-    // ── Filter past slots when date is today ──────────────
-    if ($date === date('Y-m-d') && $work_start < time()) {
-        // Round up to next 45-min boundary from now
-        $work_start = ceil(time() / $duration) * $duration;
+    // ── Filter past slots when date is today (use studio's local timezone) ──
+    $tz_obj       = new DateTimeZone($location_tz);
+    $now_local    = new DateTime('now', $tz_obj);
+    $today_local  = $now_local->format('Y-m-d');
+    $now_ts       = $now_local->getTimestamp();
+
+    if ($date === $today_local && $work_start < $now_ts) {
+        // Round up to next slot boundary from now
+        $work_start = ceil($now_ts / $duration) * $duration;
     }
 
     // Nothing left in the day
@@ -161,7 +209,7 @@ function getAvailableSlots($db_account, $provider_id, $location_id, $date, $slot
     }
 
     // Sort booked slots by start time
-    usort($booked_slots, function ($a, $b) {
+    usort($booked_slots, function($a, $b) {
         return $a['start'] - $b['start'];
     });
 
@@ -174,7 +222,8 @@ function getAvailableSlots($db_account, $provider_id, $location_id, $date, $slot
             while ($slot_start + $duration <= $b['start']) {
                 $available_slots[] = [
                     'slot_start_time' => date('H:i:s', $slot_start),
-                    'slot_end_time'   => date('H:i:s', $slot_start + $duration)
+                    'slot_end_time'   => date('H:i:s', $slot_start + $duration),
+                    'provider_id'     => $provider_id
                 ];
                 $slot_start += $duration;
             }
@@ -188,7 +237,8 @@ function getAvailableSlots($db_account, $provider_id, $location_id, $date, $slot
     while ($current + $duration <= $work_end) {
         $available_slots[] = [
             'slot_start_time' => date('H:i:s', $current),
-            'slot_end_time'   => date('H:i:s', $current + $duration)
+            'slot_end_time'   => date('H:i:s', $current + $duration),
+            'provider_id'     => $provider_id
         ];
         $current += $duration;
     }

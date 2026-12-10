@@ -62,6 +62,14 @@
   .info-card { background: #fff8f8; border: 1.5px solid #fecdd3; border-radius: 12px; padding: 12px 14px; font-size: 13px; color: #1e293b; line-height: 1.8; align-self: flex-start; max-width: 92%; }
   .info-card .card-title { font-family: 'Sora', sans-serif; font-weight: 700; font-size: 13px; color: var(--brand, #c8102e); margin-bottom: 6px; }
   .confirm-card { background: #f8faff; border: 1.5px solid #c7d7fa; border-radius: 12px; padding: 12px 14px; font-size: 13px; color: #1e293b; line-height: 1.9; align-self: flex-start; max-width: 92%; }
+
+  /* Sticky confirm bar — pins to bottom of chat window when summary is shown */
+  .sticky-confirm-bar { position: absolute; bottom: 0; left: 0; right: 0; background: #fff; border-top: 2px solid var(--brand, #c8102e); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; z-index: 10; box-shadow: 0 -4px 16px rgba(0,0,0,0.10); }
+  .sticky-confirm-nudge { font-size: 11.5px; color: #64748b; text-align: center; font-weight: 500; }
+  .sticky-confirm-btn { width: 100%; padding: 13px; background: var(--brand, #c8102e); color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: 'Sora', sans-serif; letter-spacing: 0.01em; transition: opacity 0.15s; }
+  .sticky-confirm-btn:active { opacity: 0.85; }
+  /* Push chat messages up so content isn't hidden behind the sticky bar */
+  .chat-messages.has-sticky-bar { padding-bottom: 100px; }
   .success-msg { text-align: center; background: #f0fdf4; border-radius: 12px; padding: 14px; font-size: 13px; color: #166534; line-height: 1.7; align-self: stretch; }
   .contact-card { background: #fff8f8; border: 1.5px solid #fecdd3; border-radius: 12px; padding: 14px 16px; font-size: 13px; color: #1e293b; line-height: 2; align-self: flex-start; }
   .contact-card .card-title { font-family: 'Sora', sans-serif; font-weight: 700; font-size: 13px; color: var(--brand, #c8102e); margin-bottom: 6px; }
@@ -139,6 +147,11 @@
       <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
     </button>
   </div>
+  <!-- Sticky confirm bar — shown only on the booking summary screen -->
+  <div class="sticky-confirm-bar" id="sticky-confirm-bar" style="display:none">
+    <div class="sticky-confirm-nudge">👆 Tap below to complete your booking</div>
+    <button class="sticky-confirm-btn" id="sticky-confirm-btn" onclick="confirmBooking()">✅ Confirm Booking</button>
+  </div>
 </div>
 
 <script>
@@ -155,6 +168,35 @@ const T = {
     lang_en:          "🇺🇸 English",
     lang_es:          "🇪🇸 Español",
     welcome_option:   "Please select an option below:",
+    // Book vs Callback
+    what_would_you_like: "What would you like to do?",
+    book_lesson:         "📅 Book a Lesson",
+    call_staff:          "📞 Call with Staff",
+    callback_intro:      "Sure! Let's get your callback request set up.",
+    ask_callback_name:   "What's your name?",
+    ask_callback_phone:  "What's the best number to call you at,",
+    ask_callback_time:   "What time of day works best for a call?",
+    callback_morning:    "Morning",
+    callback_afternoon:  "Afternoon",
+    callback_evening:    "Evening",
+    callback_anytime:    "Any time",
+    callback_summary:    "Here's your callback request — does this look right?",
+    callback_label_name: "👤 Name",
+    callback_label_phone:"📞 Phone",
+    callback_label_time: "🕐 Preferred Time",
+    submit_callback:     "✅ Submit Request",
+    callback_success:    "Done! Someone from our team will call you at",
+    callback_success2:   "We look forward to speaking with you! 😊",
+    callback_error:      "Sorry, there was an issue submitting your request. Please try again.",
+    // Alone / partner
+    ask_partner:         "Will you be coming alone or with a partner?",
+    alone:               "👤 Just Me",
+    with_partner:        "👫 With a Partner",
+    // Gender preference
+    ask_gender:          "Do you have a preference for your instructor's gender?",
+    gender_female:       "👩 Female",
+    gender_male:         "👨 Male",
+    gender_any:          "🤝 No Preference",
     dances_prompt:    "Here are our offerings — tap one to learn more:",
     back_to_offerings:"← Back to Offerings",
     book_now:         "📅 Book Now",
@@ -212,6 +254,35 @@ const T = {
     lang_en:          "🇺🇸 English",
     lang_es:          "🇪🇸 Español",
     welcome_option:   "Por favor seleccione una opción:",
+    // Book vs Callback
+    what_would_you_like: "¿Qué le gustaría hacer?",
+    book_lesson:         "📅 Reservar una Clase",
+    call_staff:          "📞 Llamada con el Equipo",
+    callback_intro:      "¡Claro! Configuremos su solicitud de llamada.",
+    ask_callback_name:   "¿Cuál es su nombre?",
+    ask_callback_phone:  "¿Cuál es el mejor número para llamarle,",
+    ask_callback_time:   "¿Qué hora del día le conviene mejor para una llamada?",
+    callback_morning:    "Mañana",
+    callback_afternoon:  "Tarde",
+    callback_evening:    "Noche",
+    callback_anytime:    "Cualquier hora",
+    callback_summary:    "Aquí está su solicitud de llamada — ¿todo está correcto?",
+    callback_label_name: "👤 Nombre",
+    callback_label_phone:"📞 Teléfono",
+    callback_label_time: "🕐 Hora preferida",
+    submit_callback:     "✅ Enviar Solicitud",
+    callback_success:    "¡Listo! Alguien de nuestro equipo le llamará a",
+    callback_success2:   "¡Esperamos hablar con usted! 😊",
+    callback_error:      "Lo sentimos, hubo un problema al enviar su solicitud. Por favor intente de nuevo.",
+    // Alone / partner
+    ask_partner:         "¿Vendrá solo/a o con una pareja?",
+    alone:               "👤 Solo/a",
+    with_partner:        "👫 Con pareja",
+    // Gender preference
+    ask_gender:          "¿Tiene preferencia por el género de su instructor?",
+    gender_female:       "👩 Femenino",
+    gender_male:         "👨 Masculino",
+    gender_any:          "🤝 Sin preferencia",
     dances_prompt:    "Aquí están nuestras ofertas — toque una para más información:",
     back_to_offerings:"← Volver a Ofertas",
     book_now:         "📅 Reservar",
@@ -294,13 +365,30 @@ async function fetchPricing() {
   if (json.status === 'success') return json.data;
   return [];
 }
-async function fetchSlots(date) {
-  const res  = await fetch(`${API_BASE}/get_available_slots.php?account=${ACCOUNT_ID}&location=${LOCATION_ID}&date=${date}`);
+async function fetchSlots(date, gender) {
+  let url = `${API_BASE}/get_available_slots.php?account=${ACCOUNT_ID}&location=${LOCATION_ID}&date=${date}`;
+  if (gender && gender !== 'Any') url += `&gender=${encodeURIComponent(gender)}`;
+  const res  = await fetch(url);
   const json = await res.json();
   if (json.status === 'success') {
-    return json.data.map(s => s.slot_start_time).sort(); // HH:MM:SS strings sort correctly
+    // Capture studio's current time from server so we can filter using studio clock, not visitor clock
+    if (json.studio_now && !state.studioNowMins) {
+      const parts = json.studio_now.split(':');
+      state.studioNowMins = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+      state.studioTodayIso = date; // the date the server considers today (studio TZ)
+    }
+    // Keep full slot objects {slot_start_time, slot_end_time} sorted by start
+    return json.data.sort((a, b) => a.slot_start_time.localeCompare(b.slot_start_time));
   }
   return [];
+}
+async function postCallback(payload) {
+  const res = await fetch(`${API_BASE}/save_callback.php`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  return await res.json();
 }
 async function postBooking(payload) {
   const res = await fetch(`${API_BASE}/book_appointment.php`, {
@@ -317,6 +405,9 @@ const state = {
   period: null, periodMatchFn: null,
   selectedDate: null, selectedSlot: null,
   name: null, phone: null, email: null,
+  withPartner: null,       // true/false
+  genderPref: null,        // 'Female', 'Male', or 'Any'
+  callbackTime: null,      // preferred callback time label
 };
 let LOCATION_CONFIG = null; // full config object
 let LOCATION        = null; // shorthand: LOCATION_CONFIG.locations[0]
@@ -383,7 +474,9 @@ function showInput(placeholder) {
 }
 function hideInput() { $('input-row').style.display = 'none'; $('chat-input').value = ''; }
 function formatTime(s) {
-  const [h, m] = s.split(':');
+  // s may be a slot object {slot_start_time} or a plain "HH:MM:SS" string
+  const raw = (typeof s === 'object' && s !== null) ? s.slot_start_time : s;
+  const [h, m] = raw.split(':');
   const hr = parseInt(h), ampm = hr >= 12 ? 'PM' : 'AM';
   return `${hr % 12 || 12}:${m} ${ampm}`;
 }
@@ -476,6 +569,7 @@ async function handleMenu(type) {
     await addBotBubble(t('dances_prompt'), 500);
     setTimeout(() => {
       const btns = OFFERINGS.map(o => ({ label: o.name, action: () => showOfferingDetail(o) }));
+      btns.push({ label: t('book_now'),   action: () => startBooking() });
       btns.push({ label: t('start_over'), action: () => { resetState(); backToMenu(); }, secondary: true });
       addButtons(btns);
     }, 900);
@@ -502,7 +596,7 @@ async function handleMenu(type) {
 
   } else if (type === 'booking') {
     addUserBubble('📅 ' + (LOCATION.menu_options.find(o => o.type === 'booking')?.label || 'Book Appointment'));
-    startBooking();
+    showBookOrCallStep();
 
   } else if (type === 'contact') {
     addUserBubble('📞 ' + (LOCATION.menu_options.find(o => o.type === 'contact')?.label || 'Contact Us'));
@@ -630,6 +724,158 @@ async function showFaqAnswer(faq, faqs) {
   }, 400);
 }
 
+// ── Book vs Call Step ─────────────────────────────────
+async function showBookOrCallStep() {
+  const allowBook     = LOCATION.chatbot_allow_booking  !== false; // default true
+  const allowCallback = LOCATION.chatbot_allow_callback !== false; // default true
+  const bookLabel     = LOCATION.chatbot_booking_label  || t('book_lesson');
+  const callLabel     = LOCATION.chatbot_callback_label || t('call_staff');
+
+  // If only one option is enabled, skip the choice
+  if (allowBook && !allowCallback) { startBooking(); return; }
+  if (!allowBook && allowCallback) { startCallbackFlow(); return; }
+
+  await addBotBubble(t('what_would_you_like'), 400);
+  setTimeout(() => {
+    const btns = [];
+    if (allowBook)     btns.push({ label: bookLabel, action: () => { addUserBubble(bookLabel); startBooking(); } });
+    if (allowCallback) btns.push({ label: callLabel, action: () => { addUserBubble(callLabel); startCallbackFlow(); } });
+    btns.push({ label: t('start_over'), action: () => { resetState(); backToMenu(); }, secondary: true });
+    addButtons(btns);
+  }, 800);
+}
+
+// ── Callback (Call with Staff) Flow ───────────────────
+async function startCallbackFlow() {
+  state.step = 'callback_name';
+  await addBotBubble(t('callback_intro'), 400);
+  setTimeout(() => {
+    addBotBubble(t('ask_callback_name'), 800).then(() => showInput('e.g. Jane Smith'));
+  }, 400);
+}
+
+async function handleCallbackTextSend(val) {
+  if (state.step === 'callback_name') {
+    state.name = capitalizeName(val);
+    addUserBubble(state.name);
+    state.step = 'callback_phone';
+    hideInput();
+    addBotBubble(`${t('ask_callback_phone')} <strong>${state.name}?</strong>`, 400)
+      .then(() => showInput('e.g. 310-555-1234'));
+
+  } else if (state.step === 'callback_phone') {
+    state.phone = val;
+    addUserBubble(val);
+    state.step = 'callback_time';
+    hideInput();
+    await addBotBubble(t('ask_callback_time'), 400);
+    setTimeout(() => {
+      addButtons([
+        { label: t('callback_morning'),   action: () => { addUserBubble(t('callback_morning'));   state.callbackTime = t('callback_morning');   showCallbackSummary(); } },
+        { label: t('callback_afternoon'), action: () => { addUserBubble(t('callback_afternoon')); state.callbackTime = t('callback_afternoon'); showCallbackSummary(); } },
+        { label: t('callback_evening'),   action: () => { addUserBubble(t('callback_evening'));   state.callbackTime = t('callback_evening');   showCallbackSummary(); } },
+        { label: t('callback_anytime'),   action: () => { addUserBubble(t('callback_anytime'));   state.callbackTime = t('callback_anytime');   showCallbackSummary(); } },
+      ]);
+    }, 800);
+  }
+}
+
+async function showCallbackSummary() {
+  state.step = 'callback_confirm';
+  await addBotBubble(t('callback_summary'), 500);
+  const card = document.createElement('div');
+  card.className = 'confirm-card';
+  card.innerHTML = `
+    ${t('callback_label_name')}: <strong>${state.name}</strong><br>
+    ${t('callback_label_phone')}: <strong>${state.phone}</strong><br>
+    ${t('callback_label_time')}: <strong>${state.callbackTime}</strong>
+  `;
+  setTimeout(() => {
+    addElement(card);
+    setTimeout(() => {
+      addButtons([
+        { label: t('submit_callback'), action: submitCallback },
+        { label: t('start_over'),      action: () => { resetState(); backToMenu(); }, secondary: true },
+      ]);
+    }, 400);
+  }, 800);
+}
+
+async function submitCallback() {
+  if (state.isSubmitting) return;
+  state.isSubmitting = true;
+  const btnGroup = $('active-btn-group');
+  if (btnGroup) btnGroup.remove();
+  state.step = 'callback_submitting';
+  showTyping();
+  const result = await postCallback({
+    account:        ACCOUNT_ID,
+    location:       LOCATION_ID,
+    name:           state.name,
+    phone:          state.phone,
+    preferred_time: state.callbackTime,
+  });
+  removeTyping();
+
+  if (result.status !== 'success') {
+    state.isSubmitting = false; // allow retry
+    addBotBubble(t('callback_error'));
+    setTimeout(() => {
+      addButtons([
+        { label: t('try_again'),    action: () => submitCallback() },
+        { label: t('start_over'),   action: () => { resetState(); backToMenu(); }, secondary: true },
+      ]);
+    }, 400);
+    return;
+  }
+
+  const success = document.createElement('div');
+  success.className = 'success-msg';
+  success.innerHTML = `📞 <strong>${t('callback_success')} ${state.phone}.</strong><br>${t('callback_success2')}`;
+  addElement(success);
+  setTimeout(() => {
+    addButtons([
+      { label: t('more_info'),  action: () => { resetState(); backToMenu(); } },
+      { label: t('im_done'),    action: () => handleDone() },
+    ]);
+  }, 600);
+  state.step = 'done';
+}
+
+// ── Partner & Gender steps (injected into booking flow) ───────────────────
+async function askPartnerStep() {
+  if (LOCATION.chatbot_ask_partner === false) { askGenderStep(); return; }
+  state.step = 'ask_partner';
+  await addBotBubble(t('ask_partner'), 400);
+  setTimeout(() => {
+    addButtons([
+      { label: t('alone'),        action: () => { addUserBubble(t('alone'));        state.withPartner = false; askGenderStep(); } },
+      { label: t('with_partner'), action: () => { addUserBubble(t('with_partner')); state.withPartner = true;  askGenderStep(); } },
+    ]);
+  }, 800);
+}
+
+async function askGenderStep() {
+  if (LOCATION.chatbot_ask_gender === false) { proceedToName(); return; }
+  state.step = 'ask_gender';
+  await addBotBubble(t('ask_gender'), 400);
+  setTimeout(() => {
+    addButtons([
+      { label: t('gender_female'), action: () => { addUserBubble(t('gender_female')); state.genderPref = 'Female'; proceedToName(); } },
+      { label: t('gender_male'),   action: () => { addUserBubble(t('gender_male'));   state.genderPref = 'Male';   proceedToName(); } },
+      { label: t('gender_any'),    action: () => { addUserBubble(t('gender_any'));     state.genderPref = 'Any';    proceedToName(); } },
+    ]);
+  }, 800);
+}
+
+async function proceedToName() {
+  state.step = 'ask_name';
+  await addBotBubble(t('booking_intro'), 400);
+  setTimeout(() => {
+    addBotBubble(t('ask_name'), 800).then(() => showInput('e.g. Jane Smith'));
+  }, 400);
+}
+
 // ── Booking Flow ──────────────────────────────────────
 // Location is already known — go straight to period selection
 async function startBooking() {
@@ -667,7 +913,10 @@ async function handlePeriodSelected(periodCode) {
   const periodDef = PERIOD_MAP[periodCode];
   addUserBubble(t(periodDef.key));
   state.period        = periodCode;
-  state.periodMatchFn = slot => periodDef.match(parseInt(slot.split(':')[0]));
+  state.periodMatchFn = slot => {
+    const timeStr = (typeof slot === 'object' && slot !== null) ? slot.slot_start_time : slot;
+    return periodDef.match(parseInt(timeStr.split(':')[0]));
+  };
   state.step = 'select_date';
   await showDateButtons(state.periodMatchFn);
 }
@@ -678,10 +927,26 @@ async function showDateButtons(matchFn) {
   const matchingDays = [];
 
   showTyping();
-  for (let i = 0; i < 14 && matchingDays.length < 2; i++) {
+  // Fetch today first so fetchSlots() populates state.studioTodayIso and state.studioNowMins
+  // from the server's studio_now field. All subsequent filtering uses studio clock, not visitor clock.
+  await fetchSlots(new Date().toISOString().split('T')[0], state.genderPref);
+  const todayIso = state.studioTodayIso || new Date().toISOString().split('T')[0];
+
+  for (let i = 0; i < 15 && matchingDays.length < 2; i++) {
     const d = new Date(); d.setDate(d.getDate() + i);
     const iso    = d.toISOString().split('T')[0];
-    const allSlots = await fetchSlots(iso);
+    let allSlots = await fetchSlots(iso, state.genderPref);
+    // For today: drop slots whose start time has already passed — use studio clock from server
+    if (iso === todayIso) {
+      const nowMins = state.studioNowMins ?? (new Date().getHours() * 60 + new Date().getMinutes());
+      allSlots = allSlots.filter(slot => {
+        const startStr = (typeof slot === 'object' ? slot.slot_start_time : slot) || '';
+        const parts = startStr.split(':');
+        if (parts.length < 2) return true;
+        const slotMins = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+        return slotMins > nowMins;
+      });
+    }
     const slots  = allSlots.filter(matchFn);
     if (slots.length > 0) {
       matchingDays.push({ iso, dayName: dayNames[d.getDay()], dayNum: d.getDate(), month: monthNames[d.getMonth()], slots });
@@ -722,14 +987,24 @@ async function handleDateSelected(day, slotList) {
   state.step = 'select_slot';
   showTyping();
   if (!slotList || slotList.length === 0) {
-    slotList = await fetchSlots(day.iso);
+    slotList = await fetchSlots(day.iso, state.genderPref);
+    const todayKey = state.studioTodayIso || new Date().toISOString().split('T')[0];
+    if (day.iso === todayKey) {
+      const nowMins = state.studioNowMins ?? (new Date().getHours() * 60 + new Date().getMinutes());
+      slotList = slotList.filter(slot => {
+        const startStr = (typeof slot === 'object' ? slot.slot_start_time : slot) || '';
+        const parts = startStr.split(':');
+        if (parts.length < 2) return true;
+        return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10) > nowMins;
+      });
+    }
   }
   removeTyping();
   await addBotBubble(`${t('available_times')} <strong>${formatDateLong(day.iso)}</strong> ${t('at')} <strong>${LOCATION.name}</strong>:`);
   setTimeout(() => {
     const timeButtons = slotList.map(s => ({
       label:  formatTime(s),
-      action: () => handleSlotSelected(formatTime(s))
+      action: () => handleSlotSelected(formatTime(s), s.slot_start_time, s.slot_end_time, s.provider_id)
     }));
     addButtons(timeButtons);
     setTimeout(() => {
@@ -750,14 +1025,14 @@ async function handleDateSelected(day, slotList) {
   }, 400);
 }
 
-async function handleSlotSelected(label) {
+async function handleSlotSelected(label, startTime, endTime, providerId) {
   addUserBubble(label);
-  state.selectedSlot = label;
-  state.step = 'ask_name';
-  await addBotBubble(t('booking_intro'), 400);
-  setTimeout(() => {
-    addBotBubble(t('ask_name'), 800).then(() => showInput('e.g. Jane Smith'));
-  }, 400);
+  state.selectedSlot       = label;
+  state.selectedSlotStart  = startTime  || null; // "09:00:00"
+  state.selectedSlotEnd    = endTime    || null; // "09:45:00"
+  state.selectedProviderId = providerId || null; // PK_USER of the provider for this slot
+  // Ask partner/gender before name (skipped if flags are off)
+  askPartnerStep();
 }
 
 function handleTextSend() {
@@ -765,6 +1040,13 @@ function handleTextSend() {
   if (!val) return;
   $('chat-input').value = '';
 
+  // Callback flow text steps
+  if (state.step === 'callback_name' || state.step === 'callback_phone') {
+    handleCallbackTextSend(val);
+    return;
+  }
+
+  // Booking flow text steps
   if (state.step === 'ask_name') {
     state.name = capitalizeName(val);
     addUserBubble(state.name);
@@ -795,40 +1077,69 @@ async function showConfirmation() {
   await addBotBubble(t('summary_title'), 500);
   const card = document.createElement('div');
   card.className = 'confirm-card';
+  const partnerLine = state.withPartner !== null
+    ? `<br>👫 ${state.withPartner ? t('with_partner') : t('alone')}` : '';
+  const genderLine = state.genderPref && state.genderPref !== 'Any'
+    ? `<br>🧑‍🏫 ${state.genderPref === 'Female' ? t('gender_female') : t('gender_male')}` : '';
   card.innerHTML = `
     ${t('label_location')}: <strong>${LOCATION.name}</strong><br>
     ${t('label_date')}: <strong>${formatDateLong(state.selectedDate)}</strong><br>
     ${t('label_time')}: <strong>${state.selectedSlot}</strong><br>
     ${t('label_name')}: <strong>${state.name}</strong><br>
     ${t('label_phone')}: <strong>${state.phone}</strong><br>
-    ${t('label_email')}: <strong>${state.email}</strong>
+    ${t('label_email')}: <strong>${state.email}</strong>${partnerLine}${genderLine}
   `;
   setTimeout(() => {
     addElement(card);
     setTimeout(() => {
+      // Show sticky confirm bar at bottom — visible even if user hasn't scrolled down
+      const bar = $('sticky-confirm-bar');
+      if (bar) bar.style.display = 'flex';
+      msgs().classList.add('has-sticky-bar');
+      // Also keep inline buttons so user can start over
       addButtons([
-        { label: t('confirm_booking'), action: confirmBooking },
-        { label: t('start_over'),      action: () => { resetState(); backToMenu(); }, secondary: true },
+        { label: t('start_over'), action: () => { resetState(); backToMenu(); }, secondary: true },
       ]);
+      // Scroll to bottom so the nudge text is visible
+      msgs().scrollTop = msgs().scrollHeight;
     }, 400);
   }, 800);
 }
 
 async function confirmBooking() {
+  // Guard against double-submit (button re-click, quick taps, re-entry)
+  if (state.isSubmitting) return;
+  state.isSubmitting = true;
+
+  // Hide sticky bar and remove extra bottom padding
+  const stickyBar = $('sticky-confirm-bar');
+  if (stickyBar) stickyBar.style.display = 'none';
+  msgs().classList.remove('has-sticky-bar');
+
+  // Physically remove the button group so the user cannot click again
+  const btnGroup = $('active-btn-group');
+  if (btnGroup) btnGroup.remove();
+
   state.step = 'booking';
   showTyping();
   const result = await postBooking({
-    account:  ACCOUNT_ID,
-    location: LOCATION_ID,
-    date:     state.selectedDate,
-    slot:     state.selectedSlot,
-    name:     state.name,
-    phone:    state.phone,
-    email:    state.email,
+    account:      ACCOUNT_ID,
+    location:     LOCATION_ID,
+    date:         state.selectedDate,
+    slot:         state.selectedSlot,
+    slot_start:   state.selectedSlotStart,
+    slot_end:     state.selectedSlotEnd,
+    provider_id:  state.selectedProviderId,
+    name:         state.name,
+    phone:        state.phone,
+    email:        state.email,
+    with_partner: state.withPartner,
+    gender_pref:  state.genderPref,
   });
   removeTyping();
 
   if (result.status !== 'success') {
+    state.isSubmitting = false; // allow retry
     addBotBubble(`${t('error_booking')} ${result.message || ''}`);
     setTimeout(() => {
       addButtons([{ label: t('try_again'), action: () => confirmBooking() }]);
@@ -864,8 +1175,14 @@ async function handleDone() {
 
 function resetState() {
   state.step = 'menu'; state.period = null; state.periodMatchFn = null;
-  state.selectedDate = null; state.selectedSlot = null;
+  state.selectedDate = null; state.selectedSlot = null; state.selectedProviderId = null;
   state.name = null; state.phone = null; state.email = null;
+  state.withPartner = null; state.genderPref = null; state.callbackTime = null; state.isSubmitting = false;
+  state.studioNowMins = null; state.studioTodayIso = null; // reset so next booking flow gets a fresh studio time
+  // Hide sticky confirm bar if visible
+  const stickyBar = $('sticky-confirm-bar');
+  if (stickyBar) stickyBar.style.display = 'none';
+  msgs().classList.remove('has-sticky-bar');
   // Note: state.location is NOT reset — it stays as LOCATION throughout
   hideInput();
 }
@@ -932,7 +1249,18 @@ function showMiniCalendar(matchFn) {
         const dn = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
         const mn = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         const chosenDay = { iso, dayName: dn[d.getDay()], dayNum: d.getDate(), month: mn[d.getMonth()] };
-        const allSlots  = await fetchSlots(iso);
+        let allSlots = await fetchSlots(iso, state.genderPref);
+        // For today: drop past slots using studio clock from server
+        const todayKey = state.studioTodayIso || new Date().toISOString().split('T')[0];
+        if (iso === todayKey) {
+          const nowMins = state.studioNowMins ?? (new Date().getHours() * 60 + new Date().getMinutes());
+          allSlots = allSlots.filter(slot => {
+            const startStr = (typeof slot === 'object' ? slot.slot_start_time : slot) || '';
+            const parts = startStr.split(':');
+            if (parts.length < 2) return true;
+            return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10) > nowMins;
+          });
+        }
         const filtered  = allSlots.filter(matchFn);
         const slotList  = filtered.length > 0 ? filtered : (allSlots.length > 0 ? allSlots : []);
         handleDateSelected(chosenDay, slotList);
@@ -940,7 +1268,6 @@ function showMiniCalendar(matchFn) {
     });
   }
   renderCal();
-  chatWin.style.position = 'relative';
   chatWin.appendChild(overlay);
 }
 

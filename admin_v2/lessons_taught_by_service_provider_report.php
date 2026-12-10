@@ -227,7 +227,8 @@ if (!empty($_GET['START_DATE'])) {
                                         5 => 'Pre Original',
                                         2 => 'Original',
                                         9 => 'Extension',
-                                        13 => 'Renewal'
+                                        13 => 'Renewal',
+                                        35 => 'Demo'
                                     ];
 
                                     // Get all service providers
@@ -247,6 +248,7 @@ if (!empty($_GET['START_DATE'])) {
                                         'original' => ['lessons' => 0, 'customers' => 0],
                                         'extension' => ['lessons' => 0, 'customers' => 0],
                                         'renewal' => ['lessons' => 0, 'customers' => 0],
+                                        'demo' => ['lessons' => 0, 'customers' => 0],
                                         'group' => ['lessons' => 0, 'customers' => 0],
                                         'to_do' => ['lessons' => 0, 'customers' => 0],
                                         'total_lessons' => 0,
@@ -270,6 +272,7 @@ if (!empty($_GET['START_DATE'])) {
                                             'original' => ['lessons' => 0, 'customers' => [], 'sessions' => []],
                                             'extension' => ['lessons' => 0, 'customers' => [], 'sessions' => []],
                                             'renewal' => ['lessons' => 0, 'customers' => [], 'sessions' => []],
+                                            'demo' => ['lessons' => 0, 'customers' => [], 'sessions' => []],
                                             'group' => ['lessons' => 0, 'customers' => 0, 'sessions' => []],
                                             'to_do' => ['lessons' => 0, 'customers' => 0, 'sessions' => []]
                                         ];
@@ -448,12 +451,14 @@ if (!empty($_GET['START_DATE'])) {
                                             $provider_data['original']['lessons'] +
                                             $provider_data['extension']['lessons'] +
                                             $provider_data['renewal']['lessons'] +
+                                            $provider_data['demo']['lessons'] +
                                             $group_lesson_count + $to_do_lesson_count;
 
                                         $provider_total_customers = count($provider_data['pre_original']['customers']) +
                                             count($provider_data['original']['customers']) +
                                             count($provider_data['extension']['customers']) +
                                             count($provider_data['renewal']['customers']) +
+                                            count($provider_data['demo']['customers']) +
                                             $group_customer_count + $to_do_customer_count;
 
                                         $provider_data['total_lessons'] = $provider_total_lessons;
@@ -464,6 +469,7 @@ if (!empty($_GET['START_DATE'])) {
                                         $provider_data['original']['customer_count'] = count($provider_data['original']['customers']);
                                         $provider_data['extension']['customer_count'] = count($provider_data['extension']['customers']);
                                         $provider_data['renewal']['customer_count'] = count($provider_data['renewal']['customers']);
+                                        $provider_data['demo']['customer_count'] = count($provider_data['demo']['customers']);
 
                                         $all_providers_data[] = $provider_data;
 
@@ -476,14 +482,16 @@ if (!empty($_GET['START_DATE'])) {
                                         $grand_totals['extension']['lessons'] +
                                         $grand_totals['renewal']['lessons'] +
                                         $grand_totals['group']['lessons'] +
-                                        $grand_totals['to_do']['lessons'];
+                                        $grand_totals['to_do']['lessons'] +
+                                        $grand_totals['demo']['lessons'];
 
                                     $grand_totals['total_customers'] = $grand_totals['pre_original']['customers'] +
                                         $grand_totals['original']['customers'] +
                                         $grand_totals['extension']['customers'] +
                                         $grand_totals['renewal']['customers'] +
                                         $grand_totals['group']['customers'] +
-                                        $grand_totals['to_do']['customers'];
+                                        $grand_totals['to_do']['customers'] +
+                                        $grand_totals['demo']['customers'];
                                     ?>
 
                                     <!-- Summary Totals Table -->
@@ -499,6 +507,7 @@ if (!empty($_GET['START_DATE'])) {
                                                     <th style="text-align: center">Original</th>
                                                     <th style="text-align: center">Extension</th>
                                                     <th style="text-align: center">Renewal</th>
+                                                    <th style="text-align: center">Demo</th>
                                                     <th style="text-align: center">Group</th>
                                                     <th style="text-align: center">To Do</th>
                                                     <th style="text-align: center">TOTAL</th>
@@ -511,6 +520,7 @@ if (!empty($_GET['START_DATE'])) {
                                                     <td style="text-align: center"><?= $grand_totals['original']['lessons'] ?></td>
                                                     <td style="text-align: center"><?= $grand_totals['extension']['lessons'] ?></td>
                                                     <td style="text-align: center"><?= $grand_totals['renewal']['lessons'] ?></td>
+                                                    <td style="text-align: center"><?= $grand_totals['demo']['lessons'] ?></td>
                                                     <td style="text-align: center"><?= $grand_totals['group']['lessons'] ?></td>
                                                     <td style="text-align: center"><?= $grand_totals['to_do']['lessons'] ?></td>
                                                     <td style="text-align: center; font-weight: bold"><?= $grand_totals['total_lessons'] ?></td>
@@ -521,6 +531,7 @@ if (!empty($_GET['START_DATE'])) {
                                                     <td style="text-align: center"><?= $grand_totals['original']['customers'] ?></td>
                                                     <td style="text-align: center"><?= $grand_totals['extension']['customers'] ?></td>
                                                     <td style="text-align: center"><?= $grand_totals['renewal']['customers'] ?></td>
+                                                    <td style="text-align: center"><?= $grand_totals['demo']['customers'] ?></td>
                                                     <td style="text-align: center"><?= $grand_totals['group']['customers'] ?></td>
                                                     <td style="text-align: center"><?= $grand_totals['to_do']['customers'] ?></td>
                                                     <td style="text-align: center; font-weight: bold"><?= $grand_totals['total_customers'] ?></td>
@@ -637,6 +648,34 @@ if (!empty($_GET['START_DATE'])) {
                                                         <td style="text-align: left; font-size: 10px; padding: 2px 5px;">
                                                             <?php
                                                             $sessions = $provider_data['renewal']['sessions'];
+                                                            if (!empty($sessions)) {
+                                                                echo '<ul style="margin: 0; padding-left: 15px;">';
+                                                                $display_count = 0;
+                                                                foreach ($sessions as $session) {
+                                                                    if ($display_count < 100) {
+                                                                        echo '<li>' . htmlspecialchars($session) . '</li>';
+                                                                    } elseif ($display_count == 100) {
+                                                                        echo '<li>... and ' . (count($sessions) - 100) . ' more</li>';
+                                                                        break;
+                                                                    }
+                                                                    $display_count++;
+                                                                }
+                                                                echo '</ul>';
+                                                            } else {
+                                                                echo 'None';
+                                                            }
+                                                            ?>
+                                                        </td>
+                                                    </tr>
+
+                                                    <!-- Demo -->
+                                                    <tr>
+                                                        <td style="text-align: center">Demo</td>
+                                                        <td style="text-align: center"><?= $provider_data['demo']['lessons'] ?></td>
+                                                        <td style="text-align: center"><?= $provider_data['demo']['customer_count'] ?></td>
+                                                        <td style="text-align: left; font-size: 10px; padding: 2px 5px;">
+                                                            <?php
+                                                            $sessions = $provider_data['demo']['sessions'];
                                                             if (!empty($sessions)) {
                                                                 echo '<ul style="margin: 0; padding-left: 15px;">';
                                                                 $display_count = 0;

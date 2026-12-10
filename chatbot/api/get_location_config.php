@@ -81,7 +81,14 @@ if (!$account_id) {
                 "primary_color" => $location_result->fields['PRIMARY_COLOR'],
                 "welcome_message" => $location_result->fields['WELCOME_MESSAGE'],
                 "menu_options" => $menu_options,
-                "faq" => $faq
+                "faq" => $faq,
+                // Chatbot feature flags (new columns on DOA_LOCATION)
+                "chatbot_allow_booking"  => (bool)($location_result->fields['CHATBOT_ALLOW_BOOKING']  ?? 1),
+                "chatbot_allow_callback" => (bool)($location_result->fields['CHATBOT_ALLOW_CALLBACK'] ?? 1),
+                "chatbot_booking_label"  => $location_result->fields['CHATBOT_BOOKING_LABEL']  ?? 'Book a Lesson',
+                "chatbot_callback_label" => $location_result->fields['CHATBOT_CALLBACK_LABEL'] ?? 'Call with Staff',
+                "chatbot_ask_partner"    => (bool)($location_result->fields['CHATBOT_ASK_PARTNER']    ?? 1),
+                "chatbot_ask_gender"     => (bool)($location_result->fields['CHATBOT_ASK_GENDER']     ?? 1),
             ];
             $location_result->MoveNext();
         }
