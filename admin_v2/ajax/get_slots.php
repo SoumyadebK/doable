@@ -308,5 +308,8 @@ if (empty($_POST['slot_time'])) {
 
 if ($is_slot_selected == 0 && !empty($slot_time)) { ?>
     <br>
+    <input type="hidden" id="select_from_calendar" value="1">
     <p style="grid-column: 1 / -1; margin: 0; font-size: 12px; color: #ff7247;"> <?= $slot_time ?> does not fit a <?= $duration ?> minute lesson. Please pick a green time. </p>
+<?php } else { ?>
+    <input type="hidden" id="select_from_calendar" value="0">
 <?php } ?>

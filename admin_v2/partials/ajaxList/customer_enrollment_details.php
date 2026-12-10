@@ -278,11 +278,11 @@ while (!$serviceCodeData->EOF) {
                     <tr style="border-style: hidden; color: <?= ($cancelled_enrollment_payment_details->fields['TYPE'] == 'Refund') ? 'green' : '' ?>; background-color: <?= (fmod($b, 2) == 0) ? '#ebeced' : '' ?>;">
                         <td style="text-align: left; width:18%;"><?= date('m/d/Y', strtotime($cancelled_enrollment_payment_details->fields['PAYMENT_DATE'])) ?></td>
                         <td style="text-align: center;"><?= $cancelled_enrollment_payment_details->fields['TYPE'] ?></td>
-                        <td></td>
+                        <td style="text-align: right; padding-right: 45px;"><?= number_format($cancelled_enrollment_payment_details->fields['AMOUNT'], 2) ?></td>
                         <?php $subTotal = $cancelled_enrollment_payment_details->fields['AMOUNT'] / (1 + ($SALES_TAX_PERCENT / 100)); ?>
                         <td style="text-align: right; padding-right: 45px;"><?= number_format($cancelled_enrollment_payment_details->fields['AMOUNT'] - $subTotal, 2) ?></td>
                         <td></td>
-                        <td style="text-align: right; padding-right: 45px;"><?= number_format($cancelled_enrollment_payment_details->fields['AMOUNT'], 2) ?></td>
+                        <td style="text-align: right; padding-right: 45px;"></td>
                         <td style="text-align: center;"><?= $payment_type ?></td>
                         <td style="text-align: right; padding-right: 45px;"></td>
                         <td style="text-align: right; padding-right: 45px;">

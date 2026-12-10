@@ -499,7 +499,7 @@ if ($appointment_type == 'NORMAL' || $appointment_type == 'AD-HOC' || $appointme
             //$paid_status = (($appointment_position <= $PAID_COUNT) ? ' (' . ($PAID_COUNT - $appointment_position) . ' Paid)' : ' (Unpaid)');
             $type = "appointment";
         } elseif ($appointment_data->fields['APPOINTMENT_TYPE'] === 'DEMO') {
-            $title = strtoupper($appointment_data->fields['SERVICE_NAME'] . ', ' . $appointment_data->fields['SERVICE_CODE']);
+            $title = strtoupper($appointment_data->fields['SCHEDULING_CODE']);
             $type = "appointment";
         } else {
             $group_name = (!empty($appointment_data->fields['GROUP_NAME'])) ? $appointment_data->fields['GROUP_NAME'] . ', ' : '';

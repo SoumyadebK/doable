@@ -107,6 +107,7 @@ if ($location_operational_hour->RecordCount() > 0) {
                     <input type="hidden" name="END_TIME" id="END_TIME">
                     <input type="hidden" name="PK_LOCATION" id="PK_LOCATION">
 
+
                     <div class="row mb-2 align-items-center">
                         <div class="col-4 col-md-4">
                             <div class="d-flex gap-2 align-items-center">
@@ -1195,11 +1196,25 @@ if ($location_operational_hour->RecordCount() > 0) {
         if (form_name === 'create_appointment_form') {
             let start_time = $.trim(form.find('input[name="START_TIME"]').val());
             let end_time = $.trim(form.find('input[name="END_TIME"]').val());
+            let select_from_calendar = $('#select_from_calendar').val();
 
-            if (!start_time || !end_time) {
+            if (select_from_calendar == 1 && (!start_time || !end_time)) {
                 Swal.fire({
                     icon: 'warning',
                     title: 'Pick a time, this time overlaps another lesson of this teacher.',
+                    confirmButtonText: 'OK'
+                });
+                // alert('Please select a time slot before saving.');
+                // Optionally scroll to the slots
+                form.find('.slot_div')[0]?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+                return false;
+            } else if (select_from_calendar == 0 && (!start_time || !end_time)) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Please select a time slot before saving.',
                     confirmButtonText: 'OK'
                 });
                 // alert('Please select a time slot before saving.');

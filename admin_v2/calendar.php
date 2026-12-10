@@ -1445,7 +1445,7 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                     }
 
                     if (event_data.status == 'N') {
-                        $(element).find(".fc-time").append('<i class="fa fa-circle" aria-hidden="true" style="color: red; margin-left: 5px;"></i>');
+                        $(element).find(".fc-time").append('<i class="fa fa-circle" aria-hidden="true" style="color: red; margin-left: 5px;"></i> <b style="color: red;"> NO SHOW</b>');
                     }
 
                     if (event_data.paid_status) {
