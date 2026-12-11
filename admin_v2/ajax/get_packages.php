@@ -86,8 +86,8 @@ while (!$package_service_data->EOF) {
                 <div class="session-item">
                     <label class="small text-muted">Value</label>
                     <div class="session-item position-relative">
-                        <input type="text" class="form-control form-control-sm DISCOUNT" name="DISCOUNT[]" value="<?= $package_service_data->fields['DISCOUNT'] ?>" onkeyup="calculateServiceTotal(this)" style="padding-left: 20px;" <?= ($package_service_data->fields['DISCOUNT'] > 0) ? '' : 'disabled' ?>>
-                        <span class="position-absolute" style="top: 7px; left: 10px;">$</span>
+                        <input type="text" class="form-control form-control-sm DISCOUNT" name="DISCOUNT[]" value="<?= $package_service_data->fields['DISCOUNT'] ?>" onkeyup="calculateServiceTotal(this)" style="padding-left: 25px;" <?= ($package_service_data->fields['DISCOUNT'] > 0) ? '' : 'disabled' ?>>
+                        <span class="position-absolute DISCOUNT_SYMBOL" style="top: 6px; left: 10px;"><?= ($package_service_data->fields['DISCOUNT_TYPE'] == 1) ? '$' : '%' ?></span>
                     </div>
                 </div>
                 <div class="session-item" style="min-width: 45px; text-align: right;">

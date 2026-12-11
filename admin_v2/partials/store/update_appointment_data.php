@@ -135,7 +135,7 @@ if ($APPOINTMENT_TYPE == 'group_class') {
             $customer_data = $db->Execute("SELECT FIRST_NAME, LAST_NAME FROM DOA_USERS INNER JOIN DOA_USER_MASTER ON DOA_USERS.PK_USER = DOA_USER_MASTER.PK_USER WHERE DOA_USER_MASTER.PK_USER_MASTER = " . $appointment_customer->fields['PK_USER_MASTER']);
             $return_data = array(
                 'status' => 'error',
-                'message' => $service_provider_data->fields['FIRST_NAME'] . ' ' . $service_provider_data->fields['LAST_NAME'] . ' already has ' . $customer_data->fields['FIRST_NAME'] . ' ' . $customer_data->fields['LAST_NAME'] . '  at ' . date('g:i A', strtotime($is_other_appointment_exists->fields['START_TIME'])) . '-' . date('g:i A', strtotime($is_other_appointment_exists->fields['END_TIME'])) . ' Save anyway? '
+                'message' => $service_provider_data->fields['FIRST_NAME'] . ' ' . $service_provider_data->fields['LAST_NAME'] . ' already has ' . $customer_data->fields['FIRST_NAME'] . ' ' . $customer_data->fields['LAST_NAME'] . '  at ' . date('g:i A', strtotime($is_other_appointment_exists->fields['START_TIME'])) . '-' . date('g:i A', strtotime($is_other_appointment_exists->fields['END_TIME'])) . '. Save anyway? '
             );
             echo json_encode($return_data);
             exit;

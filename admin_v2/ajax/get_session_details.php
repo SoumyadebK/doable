@@ -25,6 +25,7 @@ if ($TYPE == 'appointment') {
                             DOA_APPOINTMENT_STATUS.APPOINTMENT_STATUS,
                             DOA_APPOINTMENT_STATUS.COLOR_CODE AS APPOINTMENT_COLOR,
                             DOA_SCHEDULING_CODE.COLOR_CODE,
+                            DOA_SCHEDULING_CODE.SCHEDULING_CODE,
                             SERVICE_PROVIDER_2.PK_USER AS SERVICE_PROVIDER_2_ID,
                             SERVICE_PROVIDER_2.FIRST_NAME AS SERVICE_PROVIDER_2_FIRST_NAME,
                             SERVICE_PROVIDER_2.LAST_NAME AS SERVICE_PROVIDER_2_LAST_NAME,
@@ -56,7 +57,7 @@ if ($TYPE == 'appointment') {
     $ENROLLMENT_ID = $appointment_data->fields['ENROLLMENT_ID'];
     $PK_SERVICE_MASTER = $appointment_data->fields['PK_SERVICE_MASTER'];
     $SERVICE_NAME = $appointment_data->fields['SERVICE_NAME'];
-    $SERVICE_CODE = $appointment_data->fields['SERVICE_CODE'];
+    $SERVICE_CODE = ($appointment_data->fields['SERVICE_CODE'] != '') ? $appointment_data->fields['SERVICE_CODE'] : $appointment_data->fields['SCHEDULING_CODE'];
     $COLOR_CODE = $appointment_data->fields['COLOR_CODE'];
     $CUSTOMER_ID = $appointment_data->fields['CUSTOMER_ID'];
     $SERVICE_PROVIDER_ID = $appointment_data->fields['SERVICE_PROVIDER_ID'];
@@ -92,7 +93,7 @@ if ($TYPE == 'appointment') {
             $heading = $ENROLLMENT_ID . ' || ' . $enr_name;
         }
     } elseif ($APPOINTMENT_TYPE == 'DEMO') {
-        $heading = 'DEMO';
+        $heading = 'Record Only';
     } elseif ($APPOINTMENT_TYPE == 'AD-HOC') {
         $heading = 'AD-HOC';
     }

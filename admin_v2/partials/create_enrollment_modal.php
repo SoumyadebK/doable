@@ -1003,29 +1003,27 @@ if ($current_address != 'customer.php') {
     }
 
     // Add delete functionality
-    $(document).ready(function() {
-        $('.delete-package-service').click(function() {
-            let sales_tax_percentage = parseFloat(<?= $SALES_TAX_PERCENT ?>);
-            $(this).closest('.individual_service_div').remove();
+    $(document).on('click', '.delete-package-service', function() {
+        let sales_tax_percentage = parseFloat(<?= $SALES_TAX_PERCENT ?>);
+        $(this).closest('.service_code_area').remove();
 
-            // Recalculate total
-            let total = 0;
+        // Recalculate total
+        let total = 0;
 
-            $('.FINAL_AMOUNT').each(function() {
-                total += parseFloat($(this).val()) || 0;
-            });
-            $('.TOTAL_AMOUNT_TEXT').text('$' + total.toFixed(2));
-            if (sales_tax_percentage > 0) {
-                let sales_tax_amount = (total * sales_tax_percentage) / 100;
-                $('.TAX_AMOUNT_TEXT').text('$' + sales_tax_amount.toFixed(2));
-                total += sales_tax_amount;
-                $('.GRAND_TOTAL_TEXT').text('$' + total.toFixed(2));
-            } else {
-                $('.TAX_AMOUNT_TEXT').text('$0.00');
-                $('.GRAND_TOTAL_TEXT').text('$' + total.toFixed(2));
-            }
-            $('.TOTAL_AMOUNT').val(total.toFixed(2));
+        $('.FINAL_AMOUNT').each(function() {
+            total += parseFloat($(this).val()) || 0;
         });
+        $('.TOTAL_AMOUNT_TEXT').text('$' + total.toFixed(2));
+        if (sales_tax_percentage > 0) {
+            let sales_tax_amount = (total * sales_tax_percentage) / 100;
+            $('.TAX_AMOUNT_TEXT').text('$' + sales_tax_amount.toFixed(2));
+            total += sales_tax_amount;
+            $('.GRAND_TOTAL_TEXT').text('$' + total.toFixed(2));
+        } else {
+            $('.TAX_AMOUNT_TEXT').text('$0.00');
+            $('.GRAND_TOTAL_TEXT').text('$' + total.toFixed(2));
+        }
+        $('.TOTAL_AMOUNT').val(total.toFixed(2));
     });
 
 
@@ -1112,7 +1110,7 @@ if ($current_address != 'customer.php') {
                                                     <div class="session-item">
                                                         <label class="small text-muted">Value</label>
                                                         <div class="session-item position-relative">
-                                                            <input type="text" class="form-control form-control-sm DISCOUNT" name="DISCOUNT[]" style="padding-left: 20px;" value="${value}" disabled onkeyup="calculateServiceTotal(this)"> <span class="position-absolute" style="top: 7px; left: 10px;">$</span> </div>
+                                                            <input type="text" class="form-control form-control-sm DISCOUNT" name="DISCOUNT[]" style="padding-left: 25px;" value="${value}" disabled onkeyup="calculateServiceTotal(this)"> <span class="position-absolute DISCOUNT_SYMBOL" style="top: 6px; left: 10px;">$</span> </div>
                                                     </div>
                                                     <div class="session-item" style="min-width: 45px; text-align: right;">
                                                         <label class="small text-muted">Total</label>
@@ -1126,8 +1124,29 @@ if ($current_address != 'customer.php') {
         updateServiceAvailability();
     }
 
+    function updateDiscountSymbol(select) {
+        // find the row containing both the Type and Value fields
+        let row = $(select).closest('.d-inline-flex');
+        let symbol = $(select).val() === '2' ? '%' : '$';
+
+        row.find('.DISCOUNT_SYMBOL').text(symbol);
+    }
+
+    // works for current and dynamically added rows
+    $(document).off('change.discountSymbol', '.DISCOUNT_TYPE')
+        .on('change.discountSymbol', '.DISCOUNT_TYPE', function() {
+            updateDiscountSymbol(this);
+        });
+
+    // set the correct symbol for saved rows on page load (edit mode)
+    $(function() {
+        $('.DISCOUNT_TYPE').each(function() {
+            updateDiscountSymbol(this);
+        });
+    });
+
     function addMoreServiceProviders() {
-        $('#append_service_provider_div').append(`<div class="form-group d-flex gap-2 align-items-center" id="salesby" style="margin-top: 1%;" > <select class="form-control form-select SERVICE_PROVIDER" name="SERVICE_PROVIDER_ID[]" id="SERVICE_PROVIDER" > <option value="" selected disabled>-- Select --</option> </select> <div class="position-relative" > <input type="text" class="form-control SERVICE_PROVIDER_PERCENTAGE" placeholder="Enter %" style="max-width: 120px;" name="SERVICE_PROVIDER_PERCENTAGE[]" > </div> </div>`);
+        $('#append_sezrvice_provider_div').append(`<div class="form-group d-flex gap-2 align-items-center" id="salesby" style="margin-top: 1%;" > <select class="form-control form-select SERVICE_PROVIDER" name="SERVICE_PROVIDER_ID[]" id="SERVICE_PROVIDER" > <option value="" selected disabled>-- Select --</option> </select> <div class="position-relative" > <input type="text" class="form-control SERVICE_PROVIDER_PERCENTAGE" placeholder="Enter %" style="max-width: 120px;" name="SERVICE_PROVIDER_PERCENTAGE[]" > </div> </div>`);
         showEnrollmentInstructor();
     }
 
