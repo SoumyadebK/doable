@@ -1,0 +1,151 @@
+{
+  "hero": {
+    "badge": "Business management for private & class-based businesses",
+    "titleLine1": "Run your business",
+    "titleLine2": "",
+    "titleHighlight": "effortlessly.",
+    "subheadline": "Enterprise-level scheduling, client management, enrollments, billing and communication — built for studio owners, trainers and instructors who run every part of the business themselves. Take your time and your life back.",
+    "subheadline2": "",
+    "primaryCta": "Schedule a Walkthrough",
+    "secondaryCta": "Watch Overview"
+  },
+  "features": {
+    "badge": "Features",
+    "items": [
+      {
+        "title": "Calendar & scheduling",
+        "description": "Day, week and month views with six appointment types — group classes, private appointments, standing, ad-hoc, to-dos and record-only.",
+        "icon": "fa-calendar-days",
+        "badge": ""
+      },
+      {
+        "title": "Client management",
+        "description": "Customer profiles with family members, interests, special dates, reminder preferences and stored documents in one place.",
+        "icon": "fa-user-group",
+        "badge": ""
+      },
+      {
+        "title": "Enrollments & billing",
+        "description": "Enroll clients with agreement templates, discounts and one-time, payment-plan or flexible payment schedules.",
+        "icon": "fa-file-signature",
+        "badge": ""
+      },
+      {
+        "title": "Payments due & reports",
+        "description": "See pending payments as of any date, take payment or adjust due dates, and export reports to PDF or Excel.",
+        "icon": "fa-file-invoice-dollar",
+        "badge": ""
+      },
+      {
+        "title": "Lead management",
+        "description": "A pipeline board from New through 1st, 2nd and 3rd contact to Scheduled and Enrolled — website form leads land here.",
+        "icon": "fa-bullseye",
+        "badge": ""
+      },
+      {
+        "title": "Email & text communication",
+        "description": "Connect email accounts, build email and text templates, and review SMS logs from the built-in mailing system.",
+        "icon": "fa-envelope-open-text",
+        "badge": ""
+      },
+      {
+        "title": "Locations & staff",
+        "description": "Multiple locations with their own hours and time zones, plus service providers with rates, schedules and optional logins.",
+        "icon": "fa-location-dot",
+        "badge": ""
+      },
+      {
+        "title": "Services, packages & more",
+        "description": "Services and packages, a document library, gift certificates, events, products and orders.",
+        "icon": "fa-layer-group",
+        "badge": ""
+      },
+      {
+        "title": "Accounting integration",
+        "description": "Sync with QuickBooks and Xero. On the roadmap — not included today.",
+        "icon": "fa-calculator",
+        "badge": "Planned"
+      },
+      {
+        "title": "iOS & Android apps",
+        "description": "Native mobile apps are on the way. Today, customers and staff can be given web logins.",
+        "icon": "fa-mobile-screen",
+        "badge": "Planned"
+      }
+    ],
+    "subtitle": "Small businesses don't have departments. The owner is the administrator, the bookkeeper, the teacher and the trainer. DOable takes on the admin so you can get back to the work you love."
+  },
+  "industries": {
+    "badge": "Industries",
+    "items": [
+      {
+        "title": "Dance studios",
+        "description": "Private lessons and group classes, with solo or partner preferences on customer profiles.",
+        "emoji": "fa-music",
+        "features": [
+          "Group class schedules",
+          "Events for showcases",
+          "Lesson packages"
+        ]
+      },
+      {
+        "title": "Yoga studios",
+        "description": "Ongoing weekly classes, class packages and reminders that keep students coming back.",
+        "emoji": "fa-spa",
+        "features": [
+          "Ongoing class series",
+          "Packages & gift certificates",
+          "Teacher scheduling"
+        ]
+      },
+      {
+        "title": "Personal trainers",
+        "description": "Standing weekly sessions, enrollments and payment plans without the spreadsheet.",
+        "emoji": "fa-dumbbell",
+        "features": [
+          "Standing appointments",
+          "Payment plans",
+          "Session packages"
+        ]
+      },
+      {
+        "title": "Martial arts",
+        "description": "Family accounts, class schedules and agreement templates for every enrolled student.",
+        "emoji": "fa-hand-fist",
+        "features": [
+          "Family member profiles",
+          "Agreement templates",
+          "Document library"
+        ]
+      }
+    ],
+    "subtitle": "Whether you run a dance studio, yoga space, training business or martial arts school, DOable adapts to the way you teach and sell."
+  },
+  "pricing": {
+    "plans": [
+      {
+        "name": "Standard",
+        "priceMonthly": "249.00",
+        "priceAnnual": "249.00",
+        "description": "Everything you need to run and grow your business.",
+        "popular": false,
+        "features": [
+          "Calendar & six appointment types",
+          "Customer & family profiles",
+          "Enrollments & payment plans",
+          "Payments due tracking",
+          "Lead pipeline",
+          "Email & text templates",
+          "Reports with PDF & Excel export",
+          "Multiple locations & staff logins",
+          "Events, products & gift certificates"
+        ]
+      }
+    ],
+    "trialBanner": "",
+    "guaranteeText": ""
+  },
+  "cta": {
+    "buttonText": "Schedule a Walkthrough"
+  }
+}

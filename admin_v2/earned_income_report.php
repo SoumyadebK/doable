@@ -174,9 +174,11 @@ if (!empty($_GET['START_DATE'])) {
                                                         AP.START_TIME, 
                                                         AP.END_TIME,
                                                         AP.PK_SERVICE_MASTER,
-                                                        AP.PK_SCHEDULING_CODE
+                                                        AP.PK_SCHEDULING_CODE,
+                                                        AP.PK_APPOINTMENT_STATUS
                                                       FROM DOA_APPOINTMENT_MASTER AP
-                                                      WHERE AP.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ") 
+                                                      WHERE AP.PK_APPOINTMENT_STATUS != 4 
+                                                      AND AP.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ") 
                                                       AND AP.DATE BETWEEN '" . $from_date . "' AND '" . $to_date . "' 
                                                       ORDER BY AP.DATE ASC, AP.START_TIME ASC";
 
@@ -195,6 +197,7 @@ if (!empty($_GET['START_DATE'])) {
 
                                                 // 1. Logic if Enrollment Exists
                                                 if ($enrollment_master_id > 0) {
+                                                    // --- STANDARD ENROLLMENT LOGIC ---
                                                     // Get Client Name
                                                     $customer = $db->Execute("SELECT CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS NAME 
                                                                               FROM DOA_USERS 
@@ -221,6 +224,29 @@ if (!empty($_GET['START_DATE'])) {
 
                                                     $amount = ($price->RecordCount() > 0) ? $price->fields['PRICE_PER_SESSION'] : 0;
                                                     $tax = ($billing->RecordCount() > 0) ? ($amount * $billing->fields['SALES_TAX_PERCENT'] / 100) : 0;
+                                                } else {
+                                                    // --- NEW LOGIC: FOR AD-HOC / GROUP CLASSES ---
+
+                                                    // 1. Get Client Name from DOA_APPOINTMENT_CUSTOMER
+                                                    $adhoc_client_query = "SELECT CONCAT(U.FIRST_NAME, ' ', U.LAST_NAME) AS NAME 
+                                                                           FROM DOA_APPOINTMENT_CUSTOMER AC
+                                                                           INNER JOIN $master_database.DOA_USER_MASTER UM ON AC.PK_USER_MASTER = UM.PK_USER_MASTER
+                                                                           INNER JOIN $master_database.DOA_USERS U ON UM.PK_USER = U.PK_USER
+                                                                           WHERE AC.PK_APPOINTMENT_MASTER = " . $appointment_master_id . " 
+                                                                           LIMIT 1";
+
+                                                    $adhoc_customer = $db_account->Execute($adhoc_client_query);
+
+                                                    if ($adhoc_customer->RecordCount() > 0) {
+                                                        $customer_name = $adhoc_customer->fields['NAME'];
+                                                    } else {
+                                                        // Fallback if no customer is found for this specific appointment
+                                                        $customer_name = 'Group/Ad-hoc';
+                                                    }
+
+                                                    // Set amount/tax to 0 for ad-hoc unless you have separate pricing logic
+                                                    $amount = 0;
+                                                    $tax = 0;
                                                 }
 
                                                 // 2. Get Service & Scheduling Code (From the specific Appointment Row)
