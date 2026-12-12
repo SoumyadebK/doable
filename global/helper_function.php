@@ -1,6 +1,8 @@
 <?php
+require_once("vendor/twilio/sdk/src/Twilio/autoload.php");
 
 use Stripe\Stripe;
+use Twilio\Rest\Client;
 
 function connectDatabase($PK_ACCOUNT_MASTER)
 {
@@ -1702,4 +1704,34 @@ function sendEmail($PK_LOCATION, $to_email, $receiver_name, $subject, $body)
         $return_data['message'] = "Error : " . $e->getMessage();
     }
     return $return_data;
+}
+
+function sendSMS($PK_LOCATION, $to_phone, $message)
+{
+    global $db;
+
+    [$SID, $TOKEN, $TWILIO_PHONE_NO] = getTwilioSettingData($PK_LOCATION);
+    try {
+        $client = new Client($SID, $TOKEN);
+        $response = $client->messages->create(
+            '+1' . $to_phone,
+            [
+                'from' => $TWILIO_PHONE_NO,
+                'body' => $message //$msg->fields['CONTENT']
+            ]
+        );
+        $IS_ERROR = 0;
+        $ERROR_MESSAGE = '';
+    } catch (\Twilio\Exceptions\TwilioException $e) {
+        //echo 'Error : ' . $e->getMessage() . "<br>";
+        $IS_ERROR = 1;
+        $ERROR_MESSAGE = $e->getMessage();
+    } finally {
+        $PK_LOCATION = $PK_LOCATION;
+        $PK_USER_MASTER = 0;
+        $PHONE_NUMBER = $to_phone;
+        $MESSAGE = $message;
+        $TRIGGER_TIME = date('Y-m-d H:i:s');
+        $db->Execute("INSERT INTO DOA_SMS_LOG (IS_ERROR, ERROR_MESSAGE, PK_LOCATION, PK_USER_MASTER, PHONE_NUMBER, MESSAGE, TRIGGER_TIME) VALUES ($IS_ERROR, '" . addslashes($ERROR_MESSAGE) . "', $PK_LOCATION, $PK_USER_MASTER, '$PHONE_NUMBER', '" . addslashes($MESSAGE) . "', '$TRIGGER_TIME')");
+    }
 }

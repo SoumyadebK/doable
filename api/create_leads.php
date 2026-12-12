@@ -1,4 +1,8 @@
-<?php require_once("../global/config.php");
+<?php
+require_once("../global/config.php");
+require_once("../global/vendor/twilio/sdk/src/Twilio/autoload.php");
+
+use Twilio\Rest\Client;
 
 $postData = array();
 
@@ -8,7 +12,6 @@ if (!empty($_POST)) {
     $rawInput = file_get_contents("php://input");
     $postData = json_decode($rawInput, true);
 }
-
 
 if (!empty($postData)) {
     $IP_ADDRESS = getUserIP();
@@ -68,6 +71,11 @@ if (!empty($postData)) {
         $LEADS_DATA['CREATED_BY']  = 0;
         $LEADS_DATA['CREATED_ON']  = date("Y-m-d H:i");
         db_perform('DOA_LEADS', $LEADS_DATA, 'insert');
+
+        $location_data = $db->Execute("SELECT LOCATION_NAME, PHONE FROM DOA_LOCATION WHERE PK_LOCATION = '$PK_LOCATION'");
+        $message = "Hi " . $postData['FIRST_NAME'] . " " . $postData['LAST_NAME'] . ", thanks for reaching out to " . $location_data->fields['LOCATION_NAME'] . "! We've got your message and someone from our team will follow up soon. This is a no-reply number, so if you have any urgent questions, please give us a call at " . $location_data->fields['PHONE'] . ".";
+
+        sendSMS($PK_LOCATION, $postData['PHONE'], $message);
     } else {
         $LEADS_DATA['ACTIVE'] = $postData['ACTIVE'];
         $LEADS_DATA['EDITED_BY'] = 0;

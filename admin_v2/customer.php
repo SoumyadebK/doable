@@ -1748,7 +1748,7 @@ if ($PK_USER_MASTER > 0) {
                             </div>
                         </div>
                     </div>
-                    <div class="row">
+                    <!-- <div class="row">
                         <div class="col-12">
                             <div class="form-group">
                                 <label class="form-label">Enter your profile password</label>
@@ -1756,7 +1756,7 @@ if ($PK_USER_MASTER > 0) {
                                 <p id="due_date_verify_password_error" style="color: red;"></p>
                             </div>
                         </div>
-                    </div>
+                    </div> -->
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary cancel" data-bs-dismiss="modal">Close</button>
@@ -3050,7 +3050,7 @@ if ($PK_USER_MASTER > 0) {
         $('#edit_type').val(TYPE);
         $('.trigger_this_enr_details').removeClass('trigger_this_enr_details');
         $(param).closest('.enrollment_div').find('.enrollment_details').html('');
-        $(param).closest('.enrollment-container').find('.show_enrollment_details_button').addClass('trigger_this_enr_details');
+        $(param).closest('.enrollment_div').find('.show_enrollment_details_button').addClass('trigger_this_enr_details');
         $('#billing_due_date_model').modal('show');
     }
     $('#edit_due_date_form').on('submit', function(event) {
@@ -3083,8 +3083,9 @@ if ($PK_USER_MASTER > 0) {
                         timer: 3000,
                     }).then((result) => {
                         $('#billing_due_date_model').modal('hide');
-                        $('.trigger_this_enr_details').closest('.enrollment_div').find('.enrollment_details').slideToggle();
-                        $('.trigger_this_enr_details').click();
+                        //$(event).closest('.enrollment_div').find('.show_enrollment_details_button').trigger('click');
+                        //$('.trigger_this_enr_details').closest('.enrollment_div').find('.enrollment_details').slideToggle();
+                        //$('.trigger_this_enr_details').click();
                     });
                 } else {
                     $('#due_date_verify_password_error').text("Incorrect Password").slideDown();
