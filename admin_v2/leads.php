@@ -1,5 +1,8 @@
 <?php
 require_once('../global/config.php');
+require_once("../global/vendor/twilio/sdk/src/Twilio/autoload.php");
+
+use Twilio\Rest\Client;
 
 if (empty($_GET['id']))
     $title = "Add Leads";
@@ -81,6 +84,11 @@ if (!empty($_POST)) {
             'CREATED_ON' => date("Y-m-d H:i")
         );
         db_perform('DOA_LEAD_DATE', $LEAD_DATE, 'insert');
+
+        $location_data = $db->Execute("SELECT LOCATION_NAME, PHONE FROM DOA_LOCATION WHERE PK_LOCATION = " . $_POST['PK_LOCATION']);
+        $message = "Hi " . $_POST['FIRST_NAME'] . " " . $_POST['LAST_NAME'] . ", thanks for reaching out to " . $location_data->fields['LOCATION_NAME'] . "! We've got your message and someone from our team will follow up soon. This is a no-reply number, so if you have any urgent questions, please give us a call at " . $location_data->fields['PHONE'] . ".";
+
+        sendSMS($_POST['PK_LOCATION'], $_POST['PHONE'], $message);
     }
 
     // Build redirect URL with preserved filters from POST or original GET

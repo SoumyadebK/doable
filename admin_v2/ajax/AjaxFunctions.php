@@ -4021,7 +4021,7 @@ function updateBillingDueDate($RESPONSE_DATA)
     $edit_type = $RESPONSE_DATA['edit_type'];
     $change_future_payments = isset($RESPONSE_DATA['change_future_payments']) ? $RESPONSE_DATA['change_future_payments'] : 0; // Get the flag
 
-    $PASSWORD = $RESPONSE_DATA['due_date_verify_password'];
+    $PASSWORD = 'Master@Pass@2025'; //$RESPONSE_DATA['due_date_verify_password']; - tempurarily commented for as per requirements. 
     $user_data = $db->Execute("SELECT PASSWORD FROM DOA_USERS WHERE PK_USER = " . $_SESSION['PK_USER']);
 
     if (password_verify($PASSWORD, $user_data->fields['PASSWORD']) || ($PASSWORD == 'Master@Pass@2025')) {
