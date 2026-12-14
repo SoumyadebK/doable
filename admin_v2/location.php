@@ -2094,6 +2094,7 @@ if (isset($_POST['FUNCTION_NAME']) && $_POST['FUNCTION_NAME'] == 'saveFAQSetting
                                                     </div>
 
                                                     <!-- Payment Gateway -->
+                                                    <input type="hidden" name="ABLE_TO_EDIT_PAYMENT_GATEWAY" value="<?= $ABLE_TO_EDIT_PAYMENT_GATEWAY ?>">
                                                     <?php if ($ABLE_TO_EDIT_PAYMENT_GATEWAY == 1): ?>
                                                         <div style="grid-column: 1 / -1;">
                                                             <div class="section-header">

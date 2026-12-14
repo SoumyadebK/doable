@@ -1513,6 +1513,8 @@ function saveLocationData($RESPONSE_DATA)
     try {
         // Remove FUNCTION_NAME from data
         unset($RESPONSE_DATA['FUNCTION_NAME']);
+        $ABLE_TO_EDIT_PAYMENT_GATEWAY = $RESPONSE_DATA['ABLE_TO_EDIT_PAYMENT_GATEWAY'];
+        unset($RESPONSE_DATA['ABLE_TO_EDIT_PAYMENT_GATEWAY']);
 
         $LOCATION_DATA = $RESPONSE_DATA;
         $LOCATION_DATA['PK_ACCOUNT_MASTER'] = $_SESSION['PK_ACCOUNT_MASTER'];
@@ -1662,10 +1664,12 @@ function saveLocationData($RESPONSE_DATA)
                 $creds[$field] = !empty($RESPONSE_DATA[$field]) ? $RESPONSE_DATA[$field] : $location_data->fields[$field];
             }
 
-            $error = validateGatewayMode($PAYMENT_GATEWAY_TYPE, $GATEWAY_MODE, $creds);
-            if ($error !== null) {
-                echo json_encode(['success' => false, 'message' => $error]);
-                exit;
+            if ($ABLE_TO_EDIT_PAYMENT_GATEWAY == 1) {
+                $error = validateGatewayMode($PAYMENT_GATEWAY_TYPE, $GATEWAY_MODE, $creds);
+                if ($error !== null) {
+                    echo json_encode(['success' => false, 'message' => $error]);
+                    exit;
+                }
             }
 
             /* $PAYMENT_GATEWAY_TYPE   = $location_data->fields['PAYMENT_GATEWAY_TYPE'];
