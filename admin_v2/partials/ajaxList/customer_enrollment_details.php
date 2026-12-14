@@ -369,6 +369,7 @@ while (!$serviceCodeData->EOF) {
             <?php
             $appointment_data = $db_account->Execute(sprintf($ALL_APPOINTMENT_QUERY, " WHERE (DOA_APPOINTMENT_MASTER.PK_ENROLLMENT_SERVICE = '$pk_enrollment_service' OR DOA_APPOINTMENT_ENROLLMENT.PK_ENROLLMENT_SERVICE = '$pk_enrollment_service') "));
             $amount_used = 0;
+            $appointment_position = 0;
             $service_code_array = [];
             $service_credit_array = [];
             $total_amount_paid_array = [];
@@ -403,15 +404,18 @@ while (!$serviceCodeData->EOF) {
                     $total_amount_paid_array[$appointment_data->fields['SERVICE_CODE']] = $per_session_price->fields['TOTAL_AMOUNT_PAID'];
                 }
 
-                if (isset($service_code_array[$appointment_data->fields['SERVICE_CODE']])) {
+                /* if (isset($service_code_array[$appointment_data->fields['SERVICE_CODE']])) {
                     $service_code_array[$appointment_data->fields['SERVICE_CODE']] = $service_code_array[$appointment_data->fields['SERVICE_CODE']] + $UNIT;
                 } else {
                     $service_code_array[$appointment_data->fields['SERVICE_CODE']] = $UNIT;
-                }
+                } */
+
+                $appointment_position = getAppointmentPosition($pk_enrollment_service, $appointment_data->fields['PK_APPOINTMENT_MASTER']);
+                $appointment_number = ($appointment_position > 0) ? '  ' . ($appointment_position) . '/' . $NUMBER_OF_SESSION : '';
 
                 //echo $appointment_data->fields['SERVICE_CODE'] . ' - ' . $per_session_price->fields['FINAL_AMOUNT'] . ' - ' . $NUMBER_OF_SESSION . ' - ' . $service_code_array[$appointment_data->fields['SERVICE_CODE']];
 
-                $SESSION_COST = getSessionCost($per_session_price->fields['FINAL_AMOUNT'], $NUMBER_OF_SESSION, $service_code_array[$appointment_data->fields['SERVICE_CODE']]);
+                $SESSION_COST = getSessionCost($per_session_price->fields['FINAL_AMOUNT'], $NUMBER_OF_SESSION, $appointment_position);
 
                 /*if (($appointment_data->fields['APPOINTMENT_STATUS'] != 'Cancelled' && $appointment_data->fields['APPOINTMENT_STATUS'] != 'No Show') || $appointment_data->fields['IS_CHARGED'] == 1)*/
                 if ($IS_CHARGED == 1) {
@@ -431,7 +435,7 @@ while (!$serviceCodeData->EOF) {
                     "STATUS_COLOR" => $appointment_data->fields['STATUS_COLOR'],
                     "IS_CHARGED" => $IS_CHARGED,
                     "WITH_PARTNER" => $WITH_PARTNER,
-                    "APPOINTMENT_NUMBER" => ($IS_CHARGED == 1) ? $service_code_array[$appointment_data->fields['SERVICE_CODE']] . '/' . $NUMBER_OF_SESSION : '',
+                    "APPOINTMENT_NUMBER" => $appointment_number,
                     "SERVICE_CODE" => $appointment_data->fields['SERVICE_CODE'],
                     "COLOR_CODE" => $appointment_data->fields['COLOR_CODE'],
                     "APPOINTMENT_DATE" => date('m/d/Y', strtotime($appointment_data->fields['DATE'])),

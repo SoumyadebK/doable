@@ -27,7 +27,7 @@ $wallet_data = $db_account->Execute("SELECT * FROM DOA_CUSTOMER_WALLET WHERE PK_
 if ($WALLET_REFUND_AMOUNT <= 0) {
     echo json_encode(['status' => 'error', 'message' => 'Refund amount must be greater than zero.']);
     exit;
-} elseif ($wallet_data->fields['BALANCE_LEFT'] >= $WALLET_REFUND_AMOUNT) {
+} elseif ($WALLET_REFUND_AMOUNT > $wallet_data->fields['BALANCE_LEFT']) {
     echo json_encode(['status' => 'error', 'message' => 'Refund amount cannot be greater than wallet balance.']);
     exit;
 }
