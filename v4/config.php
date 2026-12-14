@@ -1,4 +1,5 @@
 <?php
+
 /**
  * ============================================================================
  *  DOable — SETTINGS FILE  (edit everything in this file, nothing else)
@@ -21,10 +22,10 @@
 // ----------------------------------------------------------------------------
 // 1) DATABASE CONNECTION  (MySQL / MariaDB — e.g. AWS RDS)
 // ----------------------------------------------------------------------------
-define('DB_HOST', 'localhost');
-define('DB_NAME', 'doable');             // the database name you created
-define('DB_USER', 'doable_user');        // database username
-define('DB_PASS', 'CHANGE_ME');
+define('DB_HOST', 'localhost');          // e.g. 'your-db.abcdefg.us-east-1.rds.amazonaws.com'
+define('DB_NAME', 'DOA_MASTER');             // the database name you created
+define('DB_USER', 'root');        // database username
+define('DB_PASS', '');          // database password
 define('DB_PORT', '3306');               // MySQL port (usually 3306)
 define('DB_CHARSET', 'utf8mb4');
 
