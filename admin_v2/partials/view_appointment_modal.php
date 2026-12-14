@@ -159,8 +159,8 @@ if ($TYPE == 'appointment') {
         </div>
 
         <div class="booking-lesson border-bottom">
+            <button type="button" class="btn btn-secondary gap-1 px-2 py-1 border-1" style="font-size: 10px; float: right; margin: 5px;" onclick="changeEnrollment(<?= $selected_customer_id ?>, <?= $PK_ENROLLMENT_MASTER ?>)"><i class="fa fa-edit"></i> Change</button>
             <?php if ($APPOINTMENT_TYPE == 'NORMAL') { ?>
-                <button type="button" class="btn btn-secondary gap-1 px-2 py-1 border-1" style="font-size: 10px; float: right; margin: 5px;" onclick="changeEnrollment(<?= $selected_customer_id ?>, <?= $PK_ENROLLMENT_MASTER ?>)"><i class="fa fa-edit"></i> Change</button>
                 <div class="form-check border rounded-2 p-2 mb-2">
                     <div class="d-flex">
                         <span class="checkicon d-inline-flex me-2 align-items-center">
@@ -200,9 +200,6 @@ if ($TYPE == 'appointment') {
                         } ?>
                     </div>
                 </div>
-
-                <div class="form-check border rounded-2 p-2 mb-2 d-none enrollment_area" id="enrollment_div">
-                </div>
             <?php } elseif ($APPOINTMENT_TYPE == 'AD-HOC') { ?>
                 <div class="form-check border rounded-2 p-2 mb-2">
                     <div class="d-flex">
@@ -215,6 +212,8 @@ if ($TYPE == 'appointment') {
                     </div>
                 </div>
             <?php } ?>
+            <div class="form-check border rounded-2 p-2 mb-2 d-none enrollment_area" id="enrollment_div">
+            </div>
 
             <?php
             // Get next booked lesson for this customer
