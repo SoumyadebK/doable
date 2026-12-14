@@ -1312,10 +1312,13 @@ WHERE dam.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
                 em.ENROLLMENT_DATE,
                 em.PK_ENROLLMENT_TYPE,
                 SUM(es.NUMBER_OF_SESSION) AS TOTAL_UNITS,
-                SUM(es.FINAL_AMOUNT) AS TOTAL_AMOUNT
+                SUM(es.FINAL_AMOUNT) AS TOTAL_AMOUNT,
+                CONCAT(u.FIRST_NAME, ' ', u.LAST_NAME) AS CLIENT_NAME
             FROM DOA_ENROLLMENT_SERVICE es
             LEFT JOIN DOA_SERVICE_CODE sc ON es.PK_SERVICE_CODE = sc.PK_SERVICE_CODE
             LEFT JOIN DOA_ENROLLMENT_MASTER em ON es.PK_ENROLLMENT_MASTER = em.PK_ENROLLMENT_MASTER
+            LEFT JOIN DOA_MASTER.DOA_USER_MASTER um ON em.PK_USER_MASTER = um.PK_USER_MASTER
+            LEFT JOIN DOA_MASTER.DOA_USERS u ON um.PK_USER = u.PK_USER
             " . $billing_join . "
             WHERE em.PK_LOCATION IN (" . $location_id . ")
             AND sc.IS_GROUP = 0
@@ -1335,6 +1338,7 @@ WHERE dam.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
                                                 $enrollments[] = [
                                                     'id' => $details->fields['ENROLLMENT_ID'],
                                                     'name' => $details->fields['ENROLLMENT_NAME'],
+                                                    'client_name' => $details->fields['CLIENT_NAME'],
                                                     'date' => $details->fields['ENROLLMENT_DATE'],
                                                     'amount' => $details->fields['TOTAL_AMOUNT'],
                                                     'units' => $details->fields['TOTAL_UNITS'],
@@ -1367,10 +1371,13 @@ WHERE dam.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
                 em.ENROLLMENT_DATE,
                 em.PK_ENROLLMENT_TYPE,
                 SUM(es.NUMBER_OF_SESSION) AS TOTAL_UNITS,
-                SUM(es.FINAL_AMOUNT) AS TOTAL_AMOUNT
+                SUM(es.FINAL_AMOUNT) AS TOTAL_AMOUNT,
+                CONCAT(u.FIRST_NAME, ' ', u.LAST_NAME) AS CLIENT_NAME
             FROM DOA_ENROLLMENT_SERVICE es
             LEFT JOIN DOA_SERVICE_CODE sc ON es.PK_SERVICE_CODE = sc.PK_SERVICE_CODE
             LEFT JOIN DOA_ENROLLMENT_MASTER em ON es.PK_ENROLLMENT_MASTER = em.PK_ENROLLMENT_MASTER
+            LEFT JOIN DOA_MASTER.DOA_USER_MASTER um ON em.PK_USER_MASTER = um.PK_USER_MASTER
+            LEFT JOIN DOA_MASTER.DOA_USERS u ON um.PK_USER = u.PK_USER
             WHERE em.PK_LOCATION IN (" . $location_id . ")
             AND sc.IS_GROUP = 0
             AND em.MISC_ID LIKE '%MISC%'
@@ -1388,6 +1395,7 @@ WHERE dam.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
                                                 $enrollments[] = [
                                                     'id' => $details->fields['ENROLLMENT_ID'],
                                                     'name' => $details->fields['ENROLLMENT_NAME'],
+                                                    'client_name' => $details->fields['CLIENT_NAME'],
                                                     'date' => $details->fields['ENROLLMENT_DATE'],
                                                     'amount' => $details->fields['TOTAL_AMOUNT'],
                                                     'units' => $details->fields['TOTAL_UNITS'],
@@ -1461,7 +1469,7 @@ WHERE dam.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
                                                         foreach ($enrollments as $enrollment) { ?>
                                                             <tr>
                                                                 <td style="text-align: center;">#<?= $enrollment['id'] ?></td>
-                                                                <td style="text-align: left;"><?= htmlspecialchars($enrollment['name']) ?></td>
+                                                                <td style="text-align: left;"><?= htmlspecialchars($enrollment['name']) . ' (' . htmlspecialchars($enrollment['client_name']) . ')' ?></td>
                                                                 <td style="text-align: center;"><?= date('m/d/Y', strtotime($enrollment['date'])) ?></td>
                                                                 <td style="text-align: center;"><?= number_format($enrollment['units'], 2) ?></td>
                                                                 <td style="text-align: center; font-weight: bold;">$<?= number_format(isset($enrollment['sales_amount']) ? $enrollment['sales_amount'] : $enrollment['amount'], 2) ?></td>
@@ -1516,7 +1524,7 @@ WHERE dam.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
                                                         foreach ($enrollments as $enrollment) { ?>
                                                             <tr>
                                                                 <td style="text-align: center;">#<?= $enrollment['id'] ?></td>
-                                                                <td style="text-align: left;"><?= htmlspecialchars($enrollment['name']) ?></td>
+                                                                <td style="text-align: left;"><?= htmlspecialchars($enrollment['name']) . ' (' . htmlspecialchars($enrollment['client_name']) . ')' ?></td>
                                                                 <td style="text-align: center;"><?= date('m/d/Y', strtotime($enrollment['date'])) ?></td>
                                                                 <td style="text-align: center;"><?= number_format($enrollment['units'], 2) ?></td>
                                                                 <td style="text-align: center; font-weight: bold;">$<?= number_format(isset($enrollment['sales_amount']) ? $enrollment['sales_amount'] : $enrollment['amount'], 2) ?></td>
@@ -1571,7 +1579,7 @@ WHERE dam.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
                                                         foreach ($enrollments as $enrollment) { ?>
                                                             <tr>
                                                                 <td style="text-align: center;">#<?= $enrollment['id'] ?></td>
-                                                                <td style="text-align: left;"><?= htmlspecialchars($enrollment['name']) ?></td>
+                                                                <td style="text-align: left;"><?= htmlspecialchars($enrollment['name']) . ' (' . htmlspecialchars($enrollment['client_name']) . ')' ?></td>
                                                                 <td style="text-align: center;"><?= date('m/d/Y', strtotime($enrollment['date'])) ?></td>
                                                                 <td style="text-align: center;"><?= number_format($enrollment['units'], 2) ?></td>
                                                                 <td style="text-align: center; font-weight: bold;">$<?= number_format(isset($enrollment['sales_amount']) ? $enrollment['sales_amount'] : $enrollment['amount'], 2) ?></td>
@@ -1626,7 +1634,7 @@ WHERE dam.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
                                                         foreach ($enrollments as $enrollment) { ?>
                                                             <tr>
                                                                 <td style="text-align: center;">#<?= $enrollment['id'] ?></td>
-                                                                <td style="text-align: left;"><?= htmlspecialchars($enrollment['name']) ?></td>
+                                                                <td style="text-align: left;"><?= htmlspecialchars($enrollment['name']) . ' (' . htmlspecialchars($enrollment['client_name']) . ')' ?></td>
                                                                 <td style="text-align: center;"><?= date('m/d/Y', strtotime($enrollment['date'])) ?></td>
                                                                 <td style="text-align: center;"><?= number_format($enrollment['units'], 2) ?></td>
                                                                 <td style="text-align: center; font-weight: bold;">$<?= number_format(isset($enrollment['sales_amount']) ? $enrollment['sales_amount'] : $enrollment['amount'], 2) ?></td>
@@ -1674,7 +1682,7 @@ WHERE dam.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
                                                         <?php foreach ($misc_data['enrollments'] as $enrollment) { ?>
                                                             <tr>
                                                                 <td style="text-align: center;">#<?= $enrollment['id'] ?></td>
-                                                                <td style="text-align: left;"><?= htmlspecialchars($enrollment['name']) ?></td>
+                                                                <td style="text-align: left;"><?= htmlspecialchars($enrollment['name']) . ' (' . htmlspecialchars($enrollment['client_name']) . ')' ?></td>
                                                                 <td style="text-align: center;"><?= date('m/d/Y', strtotime($enrollment['date'])) ?></td>
                                                                 <td style="text-align: center;"><?= number_format($enrollment['units'], 2) ?></td>
                                                                 <td style="text-align: center; font-weight: bold;">$<?= number_format($enrollment['amount'], 2) ?></td>
