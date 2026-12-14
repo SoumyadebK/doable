@@ -177,7 +177,7 @@ if (!empty($_GET['START_DATE'])) {
                                                         AP.PK_SCHEDULING_CODE,
                                                         AP.PK_APPOINTMENT_STATUS
                                                       FROM DOA_APPOINTMENT_MASTER AP
-                                                      WHERE AP.PK_APPOINTMENT_STATUS != 4 
+                                                      WHERE AP.PK_APPOINTMENT_STATUS = 2 
                                                       AND AP.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ") 
                                                       AND AP.DATE BETWEEN '" . $from_date . "' AND '" . $to_date . "' 
                                                       ORDER BY AP.DATE ASC, AP.START_TIME ASC";
