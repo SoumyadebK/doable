@@ -281,10 +281,10 @@ while (!$enrollment_data->EOF) {
                             </div>
                         <?php } ?>
                     <?php }
-                    if (($amount_to_pay > 0 && $unpaid_count <= 0) && $enrollment_data->fields['STATUS'] != 'C') { ?>
+                    if (($amount_to_pay > 0.5 && $unpaid_count <= 0) && $enrollment_data->fields['STATUS'] != 'C') { ?>
                         <p style="color:red; margin: 0; margin-right: 10px;">$<?= number_format($amount_to_pay, 2) ?></p>
                         <button id="payNow" class="btn btn-secondary" onclick="payNow(<?= $PK_ENROLLMENT_MASTER ?>, 0, <?= $amount_to_pay ?>, '<?= $ENROLLMENT_ID ?>');">Adjust</button><br><br>
-                    <?php } elseif ($amount_to_return > 0) { ?>
+                    <?php } elseif ($amount_to_return > 0.5) { ?>
                         <p style="color:green; margin: 0; margin-right: 10px;">$<?= number_format($amount_to_return, 2) ?></p>
                         <button class="btn btn-secondary" onclick="moveToWallet(this, 0, <?= $PK_ENROLLMENT_MASTER ?>, 0, <?= $PK_USER_MASTER ?>, <?= $amount_to_return ?>, 'completed', 'Move', 0)">Move to Wallet</button><br><br>
                     <?php } ?>
