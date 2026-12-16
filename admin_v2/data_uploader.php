@@ -16,7 +16,8 @@ $UPLOAD_TYPES = [
     'customer_enrollments' => 'Customer & Enrollments',
     'payment_schedule'     => 'Payment Schedule',
     'appointments'         => 'Appointments',
-    'staff'                => 'Staff / Teachers', // <-- Add this
+    'staff'                => 'Staff / Teachers',
+    'leads'                => 'Leads',
 ];
 
 // Multi-token store
@@ -73,8 +74,10 @@ if (!empty($_POST)) {
                 handlePaymentScheduleUpload();
             } elseif ($UPLOAD_TYPE === 'appointments') {
                 handleAppointmentsUpload();
-            } elseif ($UPLOAD_TYPE === 'staff') { // <-- Add this
+            } elseif ($UPLOAD_TYPE === 'staff') {
                 handleStaffUpload();
+            } elseif ($UPLOAD_TYPE === 'leads') {
+                handleLeadsUpload();
             }
         }
     }
@@ -2603,6 +2606,178 @@ function handleAppointmentsUpload()
     $upload_success = $report;
 }
 
+/**
+ * ================================================================
+ * HANDLER: Leads
+ * ================================================================
+ */
+function handleLeadsUpload()
+{
+    global $db, $PK_ACCOUNT_MASTER;
+    global $upload_error, $upload_success;
+
+    $PK_LOCATION = intval($_POST['PK_LOCATION'] ?? 0);
+    if ($PK_LOCATION <= 0) {
+        $upload_error = "Please select a location.";
+        return;
+    }
+
+    // ---- Resolve default status (first active by DISPLAY_ORDER) ----
+    // PK_LEAD_STATUS is auto-increment on DOA_LEADS; the CSV's status column
+    // is ignored. Every imported lead gets this default status.
+    $default_status_q = $db->Execute("
+        SELECT PK_LEAD_STATUS, LEAD_STATUS
+        FROM DOA_LEAD_STATUS
+        WHERE ACTIVE = 1 AND PK_ACCOUNT_MASTER = " . intval($PK_ACCOUNT_MASTER) . "
+        ORDER BY DISPLAY_ORDER ASC
+        LIMIT 1
+    ");
+    if (!$default_status_q || $default_status_q->RecordCount() == 0) {
+        $upload_error = "No active Lead Status configured for this account. Add at least one under Lead Status settings.";
+        return;
+    }
+    $DEFAULT_STATUS_ID   = (int)$default_status_q->fields['PK_LEAD_STATUS'];
+    $DEFAULT_STATUS_NAME = $default_status_q->fields['LEAD_STATUS'];
+
+    // ---- Open CSV ----
+    $csvFile = fopen($_FILES['file']['tmp_name'], 'r');
+    if (!$csvFile) {
+        $upload_error = "Could not open uploaded file.";
+        return;
+    }
+    $bom = fread($csvFile, 3);
+    if ($bom !== "\xEF\xBB\xBF") {
+        rewind($csvFile);
+    }
+
+    // ---- Header map (case-insensitive) ----
+    $headerRow = fgetcsv($csvFile, 10000, ",");
+    $col_map = [];
+    if ($headerRow) {
+        foreach ($headerRow as $index => $colName) {
+            $cleanName = strtoupper(trim(preg_replace('/[\x00-\x1F\x80-\xFF]/', '', $colName)));
+            $col_map[$cleanName] = $index;
+        }
+    }
+
+    $skipped_rows = [];
+    $created_rows = [];
+    $rows_created = 0;
+    $lineNumber   = 2;
+
+    // Normalize "DD-MM-YYYY HH:MM" (or other formats) to "Y-m-d H:i:s".
+    $normalizeDateTime = function ($raw) {
+        $raw = trim($raw);
+        if ($raw === '' || strpos($raw, '0000-00-00') === 0) return date('Y-m-d H:i:s');
+        if (preg_match('#^(\d{1,2})-(\d{1,2})-(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$#', $raw, $m)) {
+            $h = isset($m[4]) ? sprintf('%02d', (int)$m[4]) : '00';
+            $i = isset($m[5]) ? sprintf('%02d', (int)$m[5]) : '00';
+            return sprintf('%04d-%02d-%02d %s:%s:00', $m[3], $m[2], $m[1], $h, $i);
+        }
+        $ts = strtotime($raw);
+        return $ts ? date('Y-m-d H:i:s', $ts) : date('Y-m-d H:i:s');
+    };
+
+    while (($getData = fgetcsv($csvFile, 10000, ",")) !== FALSE) {
+        if (empty($getData) || (count($getData) == 1 && trim($getData[0]) === '')) {
+            $lineNumber++;
+            continue;
+        }
+
+        $first_name     = trim($getData[$col_map['FIRST_NAME']        ?? 2]  ?? '');
+        $last_name      = trim($getData[$col_map['LAST_NAME']         ?? 3]  ?? '');
+        $phone          = trim($getData[$col_map['PHONE']             ?? 4]  ?? '');
+        $email          = trim($getData[$col_map['EMAIL_ID']          ?? 5]  ?? '');
+        // PK_LEAD_STATUS (col 6) intentionally ignored.
+        $description    = trim($getData[$col_map['DESCRIPTION']       ?? 7]  ?? '');
+        $opportunity    = trim($getData[$col_map['OPPORTUNITY_SOURCE'] ?? 8] ?? '');
+        $active         = trim($getData[$col_map['ACTIVE']            ?? 9]  ?? '1');
+        $remote_addr    = trim($getData[$col_map['REMOTE_ADDRESS']    ?? 10] ?? '');
+        $ip_addr        = trim($getData[$col_map['IP_ADDRESS']        ?? 11] ?? '');
+        $is_called      = (int)($getData[$col_map['IS_CALLED']              ?? 12] ?? 0);
+        $is_appt_created = (int)($getData[$col_map['IS_APPOINTMENT_CREATED'] ?? 13] ?? 0);
+        $csv_created_on = trim($getData[$col_map['CREATED_ON']        ?? 15] ?? '');
+
+        // Skip junk rows (no first name) — the UI requires First Name.
+        if ($first_name === '') {
+            $skipped_rows[] = "Line $lineNumber — skipped (empty First Name)";
+            $lineNumber++;
+            continue;
+        }
+
+        // Duplicate check against DOA_LEADS only (no customer linking).
+        if ($email !== '') {
+            $email_esc = addslashes($email);
+            $dup = $db->Execute("
+                SELECT PK_LEADS FROM DOA_LEADS
+                WHERE EMAIL_ID = '$email_esc'
+                  AND PK_LOCATION = " . $PK_LOCATION . "
+                LIMIT 1
+            ");
+            if ($dup && $dup->RecordCount() > 0) {
+                $skipped_rows[] = "Line $lineNumber — lead with email '{$email}' already exists at this location";
+                $lineNumber++;
+                continue;
+            }
+        }
+
+        $active_val = ($active === '0' || strcasecmp($active, 'inactive') === 0) ? 0 : 1;
+        $created_on = $normalizeDateTime($csv_created_on);
+
+        $LEADS_DATA = [
+            'PK_LOCATION'              => $PK_LOCATION,
+            'FIRST_NAME'               => $first_name,
+            'LAST_NAME'                => $last_name,
+            'PHONE'                    => $phone,
+            'EMAIL_ID'                 => $email,
+            'PK_LEAD_STATUS'           => $DEFAULT_STATUS_ID,
+            'DESCRIPTION'              => $description,
+            'OPPORTUNITY_SOURCE'       => $opportunity,
+            'REMOTE_ADDRESS'           => $remote_addr !== '' ? $remote_addr : $_SERVER['REMOTE_ADDR'],
+            'IP_ADDRESS'               => $ip_addr,
+            'IS_CALLED'                => $is_called,
+            'IS_APPOINTMENT_CREATED'   => $is_appt_created,
+            'ACTIVE'                   => $active_val,
+            'CREATED_BY'               => $_SESSION['PK_USER'],
+            'CREATED_ON'               => $created_on,
+        ];
+        db_perform('DOA_LEADS', $LEADS_DATA, 'insert');
+        $PK_LEADS = $db->insert_ID();
+
+        if (!$PK_LEADS) {
+            $conn = isset($db->connection) ? $db->connection : (isset($db->link) ? $db->link : null);
+            $sql_error = $conn ? mysqli_error($conn) : 'Unknown Error';
+            $skipped_rows[] = "Line $lineNumber — DB Error (DOA_LEADS): " . htmlspecialchars($sql_error);
+            $lineNumber++;
+            continue;
+        }
+
+        // Initial status-history row (mirrors the UI's DOA_LEAD_DATE insert).
+        $LEAD_DATE = [
+            'PK_LEADS'       => $PK_LEADS,
+            'PK_LEAD_STATUS' => $DEFAULT_STATUS_ID,
+            'DATE'           => date('Y-m-d'),
+            'COMMENT'        => $description,
+            'CREATED_BY'     => $_SESSION['PK_USER'],
+            'CREATED_ON'     => date('Y-m-d H:i'),
+        ];
+        db_perform('DOA_LEAD_DATE', $LEAD_DATE, 'insert');
+
+        $created_rows[] = "Line $lineNumber — <b>Created:</b> {$first_name} {$last_name}" . ($email !== '' ? " ({$email})" : '');
+        $rows_created++;
+        $lineNumber++;
+    }
+
+    fclose($csvFile);
+
+    // ---- Report ----
+    $msg_parts = ["Leads CSV processed. New leads created: " . $rows_created . "."];
+    if (!empty($created_rows)) $msg_parts[] = "<br><br><b>Created:</b><br>" . implode('<br>', $created_rows);
+    if (!empty($skipped_rows)) $msg_parts[] = "<br><br><b>Skipped:</b><br>" . implode('<br>', $skipped_rows);
+
+    $upload_success = implode('', $msg_parts);
+}
+
 $header_text = '';
 $header_data = $db->Execute("SELECT * FROM `DOA_HEADER_TEXT` WHERE ACTIVE = 1 AND HEADER_TITLE = 'Data Uploader page'");
 if ($header_data && $header_data->RecordCount() > 0) {
@@ -2755,6 +2930,9 @@ $selected_upload_type = $_POST['UPLOAD_TYPE'] ?? 'customer_enrollments';
                                         </option>
                                         <option value="appointments" data-file="../uploads/demo_sheet/Demo Sheet (Appointments).csv" <?= ($selected_upload_type === 'appointments') ? 'selected' : '' ?>>
                                             Appointments
+                                        </option>
+                                        <option value="leads" data-file="../uploads/demo_sheet/Demo Sheet (Leads).csv" <?= ($selected_upload_type === 'leads') ? 'selected' : '' ?>>
+                                            Leads
                                         </option>
                                     </select>
                                 </div>
