@@ -1146,7 +1146,7 @@ if ($current_address != 'customer.php') {
     });
 
     function addMoreServiceProviders() {
-        $('#append_sezrvice_provider_div').append(`<div class="form-group d-flex gap-2 align-items-center" id="salesby" style="margin-top: 1%;" > <select class="form-control form-select SERVICE_PROVIDER" name="SERVICE_PROVIDER_ID[]" id="SERVICE_PROVIDER" > <option value="" selected disabled>-- Select --</option> </select> <div class="position-relative" > <input type="text" class="form-control SERVICE_PROVIDER_PERCENTAGE" placeholder="Enter %" style="max-width: 120px;" name="SERVICE_PROVIDER_PERCENTAGE[]" > </div> </div>`);
+        $('#append_service_provider_div').append(`<div class="form-group d-flex gap-2 align-items-center" id="salesby" style="margin-top: 1%;" > <select class="form-control form-select SERVICE_PROVIDER" name="SERVICE_PROVIDER_ID[]" id="SERVICE_PROVIDER" > <option value="" selected disabled>-- Select --</option> </select> <div class="position-relative" > <input type="text" class="form-control SERVICE_PROVIDER_PERCENTAGE" placeholder="Enter %" style="max-width: 120px;" name="SERVICE_PROVIDER_PERCENTAGE[]" > </div> </div>`);
         showEnrollmentInstructor();
     }
 
