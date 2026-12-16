@@ -2698,9 +2698,9 @@ function handleLeadsUpload()
         $is_appt_created = (int)($getData[$col_map['IS_APPOINTMENT_CREATED'] ?? 13] ?? 0);
         $csv_created_on = trim($getData[$col_map['CREATED_ON']        ?? 15] ?? '');
 
-        // Skip junk rows (no first name) — the UI requires First Name.
-        if ($first_name === '') {
-            $skipped_rows[] = "Line $lineNumber — skipped (empty First Name)";
+        // Skip only if BOTH first and last name are empty.
+        if ($first_name === '' && $last_name === '') {
+            $skipped_rows[] = "Line $lineNumber — skipped (both First Name and Last Name empty)";
             $lineNumber++;
             continue;
         }
