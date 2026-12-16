@@ -2622,22 +2622,48 @@ function handleLeadsUpload()
         return;
     }
 
-    // ---- Resolve default status (first active by DISPLAY_ORDER) ----
-    // PK_LEAD_STATUS is auto-increment on DOA_LEADS; the CSV's status column
-    // is ignored. Every imported lead gets this default status.
-    $default_status_q = $db->Execute("
+    // ---- Load this account's lead statuses (name => PK) ----
+    // DOA_LEAD_STATUS is scoped by PK_ACCOUNT_MASTER (not PK_LOCATION),
+    // so "statuses of the selected location" == "statuses of the account".
+    $statuses_q = $db->Execute("
         SELECT PK_LEAD_STATUS, LEAD_STATUS
         FROM DOA_LEAD_STATUS
         WHERE ACTIVE = 1 AND PK_ACCOUNT_MASTER = " . intval($PK_ACCOUNT_MASTER) . "
         ORDER BY DISPLAY_ORDER ASC
-        LIMIT 1
     ");
-    if (!$default_status_q || $default_status_q->RecordCount() == 0) {
+    if (!$statuses_q || $statuses_q->RecordCount() == 0) {
         $upload_error = "No active Lead Status configured for this account. Add at least one under Lead Status settings.";
         return;
     }
-    $DEFAULT_STATUS_ID   = (int)$default_status_q->fields['PK_LEAD_STATUS'];
-    $DEFAULT_STATUS_NAME = $default_status_q->fields['LEAD_STATUS'];
+
+    $status_by_name = [];   // lowercased name => PK_LEAD_STATUS
+    $fallback_id    = 0;    // "New" status if present, else first active
+    $fallback_name  = '';
+    $new_id         = 0;
+    $first_id       = 0;
+    $first_name_txt = '';
+
+    while (!$statuses_q->EOF) {
+        $id   = (int)$statuses_q->fields['PK_LEAD_STATUS'];
+        $name = trim($statuses_q->fields['LEAD_STATUS']);
+        $status_by_name[strtolower($name)] = $id;
+        if ($first_id === 0) {
+            $first_id = $id;
+            $first_name_txt = $name;
+        }
+        if (strcasecmp($name, 'New') === 0) {
+            $new_id = $id;
+        }
+        $statuses_q->MoveNext();
+    }
+
+    if ($new_id > 0) {
+        $fallback_id   = $new_id;
+        $fallback_name = 'New';
+    } else {
+        $fallback_id   = $first_id;
+        $fallback_name = $first_name_txt;
+    }
 
     // ---- Open CSV ----
     $csvFile = fopen($_FILES['file']['tmp_name'], 'r');
@@ -2660,23 +2686,47 @@ function handleLeadsUpload()
         }
     }
 
-    $skipped_rows = [];
-    $created_rows = [];
-    $rows_created = 0;
-    $lineNumber   = 2;
+    $skipped_rows         = [];
+    $created_rows         = [];
+    $status_fallback_rows = [];
+    $rows_created         = 0;
+    $lineNumber           = 2;
 
     // Normalize "DD-MM-YYYY HH:MM" (or other formats) to "Y-m-d H:i:s".
     $normalizeDateTime = function ($raw) {
         $raw = trim($raw);
         if ($raw === '' || strpos($raw, '0000-00-00') === 0) return date('Y-m-d H:i:s');
+        // DD-MM-YYYY [HH:MM]
         if (preg_match('#^(\d{1,2})-(\d{1,2})-(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$#', $raw, $m)) {
             $h = isset($m[4]) ? sprintf('%02d', (int)$m[4]) : '00';
             $i = isset($m[5]) ? sprintf('%02d', (int)$m[5]) : '00';
+            // $m[1]=day, $m[2]=month, $m[3]=year
             return sprintf('%04d-%02d-%02d %s:%s:00', $m[3], $m[2], $m[1], $h, $i);
         }
         $ts = strtotime($raw);
         return $ts ? date('Y-m-d H:i:s', $ts) : date('Y-m-d H:i:s');
     };
+
+    // Optional follow-up date: returns 'Y-m-d' or null when blank/unparseable.
+    $normalizeFollowUpDate = function ($raw) {
+        $raw = trim($raw);
+        if ($raw === '' || strpos($raw, '0000-00-00') === 0) return null;
+        if (preg_match('#^(\d{1,2})-(\d{1,2})-(\d{4})(?:\s+\d{1,2}:\d{2})?$#', $raw, $m)) {
+            // DD-MM-YYYY (with optional time)
+            return sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
+        }
+        if (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $raw, $m)) {
+            // MM/DD/YYYY
+            return sprintf('%04d-%02d-%02d', $m[3], $m[1], $m[2]);
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}/', $raw)) {
+            return substr($raw, 0, 10);
+        }
+        $ts = strtotime($raw);
+        return $ts ? date('Y-m-d', $ts) : null;
+    };
+
+    $has_follow_up_col = isset($col_map['FOLLOW_UP_DATE']);
 
     while (($getData = fgetcsv($csvFile, 10000, ",")) !== FALSE) {
         if (empty($getData) || (count($getData) == 1 && trim($getData[0]) === '')) {
@@ -2684,19 +2734,20 @@ function handleLeadsUpload()
             continue;
         }
 
-        $first_name     = trim($getData[$col_map['FIRST_NAME']        ?? 2]  ?? '');
-        $last_name      = trim($getData[$col_map['LAST_NAME']         ?? 3]  ?? '');
-        $phone          = trim($getData[$col_map['PHONE']             ?? 4]  ?? '');
-        $email          = trim($getData[$col_map['EMAIL_ID']          ?? 5]  ?? '');
-        // PK_LEAD_STATUS (col 6) intentionally ignored.
-        $description    = trim($getData[$col_map['DESCRIPTION']       ?? 7]  ?? '');
-        $opportunity    = trim($getData[$col_map['OPPORTUNITY_SOURCE'] ?? 8] ?? '');
-        $active         = trim($getData[$col_map['ACTIVE']            ?? 9]  ?? '1');
-        $remote_addr    = trim($getData[$col_map['REMOTE_ADDRESS']    ?? 10] ?? '');
-        $ip_addr        = trim($getData[$col_map['IP_ADDRESS']        ?? 11] ?? '');
-        $is_called      = (int)($getData[$col_map['IS_CALLED']              ?? 12] ?? 0);
+        $first_name      = trim($getData[$col_map['FIRST_NAME']        ?? 2]  ?? '');
+        $last_name       = trim($getData[$col_map['LAST_NAME']         ?? 3]  ?? '');
+        $phone           = trim($getData[$col_map['PHONE']             ?? 4]  ?? '');
+        $email           = trim($getData[$col_map['EMAIL_ID']          ?? 5]  ?? '');
+        $status_name_raw = trim($getData[$col_map['LEAD_STATUS']       ?? 6]  ?? '');
+        $description     = trim($getData[$col_map['DESCRIPTION']       ?? 7]  ?? '');
+        $opportunity     = trim($getData[$col_map['OPPORTUNITY_SOURCE'] ?? 8] ?? '');
+        $active          = trim($getData[$col_map['ACTIVE']            ?? 9]  ?? '1');
+        $remote_addr     = trim($getData[$col_map['REMOTE_ADDRESS']    ?? 10] ?? '');
+        $ip_addr         = trim($getData[$col_map['IP_ADDRESS']        ?? 11] ?? '');
+        $is_called       = (int)($getData[$col_map['IS_CALLED']              ?? 12] ?? 0);
         $is_appt_created = (int)($getData[$col_map['IS_APPOINTMENT_CREATED'] ?? 13] ?? 0);
-        $csv_created_on = trim($getData[$col_map['CREATED_ON']        ?? 15] ?? '');
+        $csv_created_on  = trim($getData[$col_map['CREATED_ON']        ?? 15] ?? '');
+        $csv_follow_up   = $has_follow_up_col ? trim($getData[$col_map['FOLLOW_UP_DATE']] ?? '') : '';
 
         // Skip only if BOTH first and last name are empty.
         if ($first_name === '' && $last_name === '') {
@@ -2705,7 +2756,8 @@ function handleLeadsUpload()
             continue;
         }
 
-        // Duplicate check against DOA_LEADS only (no customer linking).
+        // Duplicate check against DOA_LEADS only (scoped to location;
+        // DOA_LEADS has no PK_ACCOUNT_MASTER column).
         if ($email !== '') {
             $email_esc = addslashes($email);
             $dup = $db->Execute("
@@ -2721,25 +2773,49 @@ function handleLeadsUpload()
             }
         }
 
+        // ---- Resolve LEAD_STATUS by name (case-insensitive) ----
+        $PK_LEAD_STATUS = 0;
+        $status_warning = '';
+        if ($status_name_raw !== '') {
+            $key = strtolower($status_name_raw);
+            if (isset($status_by_name[$key])) {
+                $PK_LEAD_STATUS = $status_by_name[$key];
+            } else {
+                $PK_LEAD_STATUS = $fallback_id;
+                $status_warning = "Line $lineNumber: status '" . $status_name_raw . "' not found at this location, set to {$fallback_name}";
+            }
+        } else {
+            $PK_LEAD_STATUS = $fallback_id;
+            $status_warning = "Line $lineNumber: status blank, set to {$fallback_name}";
+        }
+        if ($status_warning !== '') {
+            $status_fallback_rows[] = $status_warning;
+        }
+
         $active_val = ($active === '0' || strcasecmp($active, 'inactive') === 0) ? 0 : 1;
+
+        // CREATED_ON: file value if parseable, else now (upload date).
         $created_on = $normalizeDateTime($csv_created_on);
 
+        // FOLLOW_UP_DATE: file value if parseable, else NULL (no follow-up date).
+        $follow_up_date = $normalizeFollowUpDate($csv_follow_up);
+
         $LEADS_DATA = [
-            'PK_LOCATION'              => $PK_LOCATION,
-            'FIRST_NAME'               => $first_name,
-            'LAST_NAME'                => $last_name,
-            'PHONE'                    => $phone,
-            'EMAIL_ID'                 => $email,
-            'PK_LEAD_STATUS'           => $DEFAULT_STATUS_ID,
-            'DESCRIPTION'              => $description,
-            'OPPORTUNITY_SOURCE'       => $opportunity,
-            'REMOTE_ADDRESS'           => $remote_addr !== '' ? $remote_addr : $_SERVER['REMOTE_ADDR'],
-            'IP_ADDRESS'               => $ip_addr,
-            'IS_CALLED'                => $is_called,
-            'IS_APPOINTMENT_CREATED'   => $is_appt_created,
-            'ACTIVE'                   => $active_val,
-            'CREATED_BY'               => $_SESSION['PK_USER'],
-            'CREATED_ON'               => $created_on,
+            'PK_LOCATION'            => $PK_LOCATION,
+            'FIRST_NAME'             => $first_name,
+            'LAST_NAME'              => $last_name,
+            'PHONE'                  => $phone,
+            'EMAIL_ID'               => $email,
+            'PK_LEAD_STATUS'         => $PK_LEAD_STATUS,
+            'DESCRIPTION'            => $description,
+            'OPPORTUNITY_SOURCE'     => $opportunity,
+            'REMOTE_ADDRESS'         => $remote_addr !== '' ? $remote_addr : $_SERVER['REMOTE_ADDR'],
+            'IP_ADDRESS'             => $ip_addr,
+            'IS_CALLED'              => $is_called,
+            'IS_APPOINTMENT_CREATED' => $is_appt_created,
+            'ACTIVE'                 => $active_val,
+            'CREATED_BY'             => $_SESSION['PK_USER'],
+            'CREATED_ON'             => $created_on,
         ];
         db_perform('DOA_LEADS', $LEADS_DATA, 'insert');
         $PK_LEADS = $db->insert_ID();
@@ -2752,18 +2828,34 @@ function handleLeadsUpload()
             continue;
         }
 
-        // Initial status-history row (mirrors the UI's DOA_LEAD_DATE insert).
+        // Force CREATED_ON explicitly — guards against db_perform/schema overwriting it.
+        $db->Execute("UPDATE DOA_LEADS SET CREATED_ON = '" . addslashes($created_on) . "' WHERE PK_LEADS = " . intval($PK_LEADS));
+
+        // Initial status-history row.
         $LEAD_DATE = [
             'PK_LEADS'       => $PK_LEADS,
-            'PK_LEAD_STATUS' => $DEFAULT_STATUS_ID,
-            'DATE'           => date('Y-m-d'),
+            'PK_LEAD_STATUS' => $PK_LEAD_STATUS,
+            'DATE'           => $follow_up_date, // NULL when blank in CSV
             'COMMENT'        => $description,
             'CREATED_BY'     => $_SESSION['PK_USER'],
-            'CREATED_ON'     => date('Y-m-d H:i'),
+            'CREATED_ON'     => $created_on,
         ];
         db_perform('DOA_LEAD_DATE', $LEAD_DATE, 'insert');
+        $PK_LEAD_DATE = $db->insert_ID();
+        if ($PK_LEAD_DATE) {
+            $date_sql = ($follow_up_date === null) ? 'NULL' : "'" . addslashes($follow_up_date) . "'";
+            $db->Execute("UPDATE DOA_LEAD_DATE SET CREATED_ON = '" . addslashes($created_on) . "', DATE = $date_sql WHERE PK_LEAD_DATE = " . intval($PK_LEAD_DATE));
+        }
 
-        $created_rows[] = "Line $lineNumber — <b>Created:</b> {$first_name} {$last_name}" . ($email !== '' ? " ({$email})" : '');
+        $final_status_label = ($status_name_raw !== '' && isset($status_by_name[strtolower($status_name_raw)]))
+            ? $status_name_raw
+            : $fallback_name;
+
+        $created_rows[] = "Line $lineNumber — <b>Created:</b> {$first_name} {$last_name}"
+            . ($email !== '' ? " ({$email})" : '')
+            . " — status: {$final_status_label}"
+            . ($follow_up_date !== null ? " — follow-up: {$follow_up_date}" : '');
+
         $rows_created++;
         $lineNumber++;
     }
@@ -2772,8 +2864,9 @@ function handleLeadsUpload()
 
     // ---- Report ----
     $msg_parts = ["Leads CSV processed. New leads created: " . $rows_created . "."];
-    if (!empty($created_rows)) $msg_parts[] = "<br><br><b>Created:</b><br>" . implode('<br>', $created_rows);
-    if (!empty($skipped_rows)) $msg_parts[] = "<br><br><b>Skipped:</b><br>" . implode('<br>', $skipped_rows);
+    if (!empty($created_rows))         $msg_parts[] = "<br><br><b>Created:</b><br>" . implode('<br>', $created_rows);
+    if (!empty($status_fallback_rows)) $msg_parts[] = "<br><br><b>Status fallbacks:</b><br>" . implode('<br>', array_map('htmlspecialchars', $status_fallback_rows));
+    if (!empty($skipped_rows))         $msg_parts[] = "<br><br><b>Skipped:</b><br>" . implode('<br>', $skipped_rows);
 
     $upload_success = implode('', $msg_parts);
 }
