@@ -1196,7 +1196,7 @@ if ($location_operational_hour->RecordCount() > 0) {
         if (form_name === 'create_appointment_form') {
             let start_time = $.trim(form.find('input[name="START_TIME"]').val());
             let end_time = $.trim(form.find('input[name="END_TIME"]').val());
-            let select_from_calendar = $('#select_from_calendar').val();
+            let select_from_calendar = ($('#select_from_calendar').val()) ? parseInt($('#select_from_calendar').val()) : 0;
 
             if (select_from_calendar == 1 && (!start_time || !end_time)) {
                 Swal.fire({
