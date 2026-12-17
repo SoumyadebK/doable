@@ -483,7 +483,7 @@ if ($status_filter != '' && $status_filter != 'inactive') {
                                 <?php foreach ($statuses_array as $status) { ?>
                                     <button class="btn btn-sm status-filter-btn rounded-pill px-3 <?= ($status_filter == $status['PK_LEAD_STATUS']) ? 'active' : '' ?>" data-status="<?= $status['PK_LEAD_STATUS'] ?>"><?= htmlspecialchars($status['LEAD_STATUS']) ?></button>
                                 <?php } ?>
-                                <button class="btn btn-sm status-filter-btn rounded-pill px-3 <?= ($status_filter == 'inactive') ? 'active' : '' ?>" data-status="inactive">Inactive</button>
+                                <!-- <button class="btn btn-sm status-filter-btn rounded-pill px-3 <?= ($status_filter == 'inactive') ? 'active' : '' ?>" data-status="inactive">Inactive</button> -->
                             </div>
 
                             <!-- Date Range Filter - Compact version -->

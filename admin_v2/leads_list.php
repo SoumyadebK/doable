@@ -465,7 +465,7 @@ function truncateText($text, $length = 30)
                                     }
                                 }
                                 ?>
-                                <button class="btn btn-sm status-filter-btn rounded-pill px-3 <?= ($status_filter == 'inactive') ? 'active' : '' ?>" data-status="inactive">Inactive</button>
+                                <!-- <button class="btn btn-sm status-filter-btn rounded-pill px-3 <?= ($status_filter == 'inactive') ? 'active' : '' ?>" data-status="inactive">Inactive</button> -->
                             </div>
                             <div class="btn-group ms-2 border rounded-pill p-1" style="border-radius: 20px !important;">
                                 <button class="toolbar-btn me-1 border-0 rounded-pill" id="kanban_view_btn" style="background: transparent; color: #6c757d;" onclick="window.location.href='leads_grid.php'">
