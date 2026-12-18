@@ -96,77 +96,49 @@ foreach ($resultsArray as $key => $result) {
     }
 }
 
-$regular_data_query = "SELECT 
-                            sm.PK_SERVICE_CLASS,
+$regular_data_query = "SELECT
                             em.PK_LOCATION,
-                            SUM(
-                                ROUND(
-                                    (es.FINAL_AMOUNT / total_service.total_final_amount) * total_payment.total_paid_amount,
-                                    2
-                                )
-                            ) AS REGULAR_TOTAL
-                        FROM DOA_ENROLLMENT_SERVICE es
-                        JOIN DOA_SERVICE_MASTER sm 
-                            ON es.PK_SERVICE_MASTER = sm.PK_SERVICE_MASTER
-                        JOIN DOA_ENROLLMENT_MASTER em
-                            ON es.PK_ENROLLMENT_MASTER = em.PK_ENROLLMENT_MASTER
-                        JOIN (
-                            -- Total FINAL_AMOUNT for all services under same enrollment
-                            SELECT PK_ENROLLMENT_MASTER, SUM(FINAL_AMOUNT) AS total_final_amount
-                            FROM DOA_ENROLLMENT_SERVICE
-                            GROUP BY PK_ENROLLMENT_MASTER
-                        ) AS total_service 
-                            ON es.PK_ENROLLMENT_MASTER = total_service.PK_ENROLLMENT_MASTER
-                        JOIN (
-                            -- Total paid amount from payment table in the date range
-                            SELECT PK_ENROLLMENT_MASTER, SUM(AMOUNT) AS total_paid_amount
-                            FROM DOA_ENROLLMENT_PAYMENT
-                            WHERE IS_REFUNDED = 0 AND (TYPE = 'Payment' || TYPE = 'Adjustment') 
-                            AND PK_PAYMENT_TYPE NOT IN (5)
-                            AND IS_IMPORTED = 0 
-                            AND PAYMENT_DATE BETWEEN %s
-                            GROUP BY PK_ENROLLMENT_MASTER
-                        ) AS total_payment 
-                            ON es.PK_ENROLLMENT_MASTER = total_payment.PK_ENROLLMENT_MASTER
-                        WHERE sm.PK_SERVICE_CLASS != 5
-                        AND em.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
-                        GROUP BY sm.PK_SERVICE_CLASS, em.PK_LOCATION";
+                            SUM(p.AMOUNT + COALESCE(tip.TIP_AMOUNT, 0)) AS REGULAR_TOTAL
+                        FROM DOA_ENROLLMENT_PAYMENT p
+                        LEFT JOIN DOA_ENROLLMENT_TIP tip
+                            ON tip.PK_ENROLLMENT_PAYMENT = p.PK_ENROLLMENT_PAYMENT
+                        LEFT JOIN DOA_ENROLLMENT_MASTER em
+                            ON p.PK_ENROLLMENT_MASTER = em.PK_ENROLLMENT_MASTER
+                        LEFT JOIN $master_database.DOA_USER_MASTER AS DOA_USER_MASTER
+                            ON em.PK_USER_MASTER = DOA_USER_MASTER.PK_USER_MASTER
+                        LEFT JOIN $master_database.DOA_USERS AS DOA_USERS
+                            ON DOA_USER_MASTER.PK_USER = DOA_USERS.PK_USER
+                        WHERE p.IS_REFUNDED = 0
+                          AND p.IS_IMPORTED = 0
+                          AND p.NOT_EXPORT_TO_AMI = 0
+                          AND (p.TYPE = 'Payment' || p.TYPE = 'Adjustment')
+                          AND (em.MISC_TYPE IS NULL || em.MISC_TYPE = '')
+                          AND em.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
+                          AND COALESCE(DOA_USERS.IS_DELETED, 0) = 0
+                          AND p.PAYMENT_DATE BETWEEN %s
+                        GROUP BY em.PK_LOCATION";
 
-$misc_data_query = "SELECT 
-                            sm.PK_SERVICE_CLASS,
+$misc_data_query = "SELECT
                             em.PK_LOCATION,
-                            SUM(
-                                ROUND(
-                                    (es.FINAL_AMOUNT / total_service.total_final_amount) * total_payment.total_paid_amount,
-                                    2
-                                )
-                            ) AS MISC_TOTAL
-                        FROM DOA_ENROLLMENT_SERVICE es
-                        JOIN DOA_SERVICE_MASTER sm 
-                            ON es.PK_SERVICE_MASTER = sm.PK_SERVICE_MASTER
-                        JOIN DOA_ENROLLMENT_MASTER em
-                            ON es.PK_ENROLLMENT_MASTER = em.PK_ENROLLMENT_MASTER
-                        JOIN (
-                            -- Total FINAL_AMOUNT for all services under same enrollment
-                            SELECT PK_ENROLLMENT_MASTER, SUM(FINAL_AMOUNT) AS total_final_amount
-                            FROM DOA_ENROLLMENT_SERVICE
-                            GROUP BY PK_ENROLLMENT_MASTER
-                        ) AS total_service 
-                            ON es.PK_ENROLLMENT_MASTER = total_service.PK_ENROLLMENT_MASTER
-                        JOIN (
-                            -- Total paid amount from payment table in the date range
-                            SELECT PK_ENROLLMENT_MASTER, SUM(AMOUNT) AS total_paid_amount
-                            FROM DOA_ENROLLMENT_PAYMENT
-                            WHERE IS_REFUNDED = 0 AND (TYPE = 'Payment' || TYPE = 'Adjustment') 
-                            AND PK_PAYMENT_TYPE NOT IN (5) 
-                            AND IS_IMPORTED = 0
-                            AND PAYMENT_DATE BETWEEN %s
-                            GROUP BY PK_ENROLLMENT_MASTER
-                        ) AS total_payment 
-                            ON es.PK_ENROLLMENT_MASTER = total_payment.PK_ENROLLMENT_MASTER
-                        WHERE sm.PK_SERVICE_CLASS = 5
-                        AND em.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
-                        GROUP BY sm.PK_SERVICE_CLASS, em.PK_LOCATION";
+                            SUM(p.AMOUNT + COALESCE(tip.TIP_AMOUNT, 0)) AS MISC_TOTAL
+                        FROM DOA_ENROLLMENT_PAYMENT p
+                        LEFT JOIN DOA_ENROLLMENT_TIP tip
+                            ON tip.PK_ENROLLMENT_PAYMENT = p.PK_ENROLLMENT_PAYMENT
+                        LEFT JOIN DOA_ENROLLMENT_MASTER em
+                            ON p.PK_ENROLLMENT_MASTER = em.PK_ENROLLMENT_MASTER
+                        LEFT JOIN $master_database.DOA_USER_MASTER AS DOA_USER_MASTER
+                            ON em.PK_USER_MASTER = DOA_USER_MASTER.PK_USER_MASTER
+                        LEFT JOIN $master_database.DOA_USERS AS DOA_USERS
+                            ON DOA_USER_MASTER.PK_USER = DOA_USERS.PK_USER
+                        WHERE p.IS_REFUNDED = 0
+                          AND p.IS_IMPORTED = 0
+                          AND p.NOT_EXPORT_TO_AMI = 0
+                          AND (p.TYPE = 'Payment' || p.TYPE = 'Adjustment')
+                          AND em.MISC_TYPE != ''
+                          AND em.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
+                          AND COALESCE(DOA_USERS.IS_DELETED, 0) = 0
+                          AND p.PAYMENT_DATE BETWEEN %s
+                        GROUP BY em.PK_LOCATION";
 
 if ($type === 'export') {
     $location_array = explode(",", $DEFAULT_LOCATION_ID);
