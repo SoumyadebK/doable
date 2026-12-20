@@ -979,14 +979,26 @@ function handleCustomerEnrollmentsUpload()
                     $pty_price  = ($party_active > 0) ? ($pty_total / $party_active) : 0;
                     $cch_price  = ($coach_active > 0) ? ($cch_total / $coach_active) : 0;
                 } else {
-                    // OLD LOGIC (Backward Compatibility): Put everything on Private
+                    // OLD LOGIC (Backward Compatibility)
                     $TOTAL_COST = $cost_active;
                     $total_sessions = $priv_active + $grp_active + $party_active + $coach_active;
                     $PRICE_PER_SESSION = ($total_sessions > 0) ? $TOTAL_COST / $total_sessions : 0;
 
-                    $priv_total = $TOTAL_COST;
-                    $priv_price = $PRICE_PER_SESSION;
-                    // grp, pty, cch remain 0
+                    // Assign the total to whichever service actually has remaining sessions,
+                    // preferring PRI only if it is non-zero.
+                    if ($priv_active > 0) {
+                        $priv_total = $TOTAL_COST;
+                        $priv_price = $PRICE_PER_SESSION;
+                    } elseif ($grp_active > 0) {
+                        $grp_total = $TOTAL_COST;
+                        $grp_price = $PRICE_PER_SESSION;
+                    } elseif ($party_active > 0) {
+                        $pty_total = $TOTAL_COST;
+                        $pty_price = $PRICE_PER_SESSION;
+                    } elseif ($coach_active > 0) {
+                        $cch_total = $TOTAL_COST;
+                        $cch_price = $PRICE_PER_SESSION;
+                    }
                 }
 
                 // Initialize variables to track the extra debt
