@@ -626,14 +626,14 @@ function handleCustomerEnrollmentsUpload()
         // =====================================================
         if ($MINDBODY_CLIENT_ID_INT > 0) {
             $r = $db->Execute("
-                SELECT U.PK_USER, UM.PK_USER_MASTER, U.USER_ID, U.UNIQUE_ID
-                FROM DOA_USERS U
-                INNER JOIN DOA_USER_MASTER UM ON U.PK_USER = UM.PK_USER
-                WHERE U.UNIQUE_ID = " . $MINDBODY_CLIENT_ID_INT . "
-                  AND UM.PRIMARY_LOCATION_ID = " . intval($PK_LOCATION) . "
-                  AND U.PK_ACCOUNT_MASTER = " . intval($PK_ACCOUNT_MASTER) . "
-                LIMIT 1
-            ");
+                    SELECT U.PK_USER, UM.PK_USER_MASTER, U.USER_ID, U.UNIQUE_ID
+                    FROM DOA_USERS U
+                    INNER JOIN DOA_USER_MASTER UM ON U.PK_USER = UM.PK_USER
+                    WHERE U.USER_ID = " . $MINDBODY_CLIENT_ID_INT . "
+                    AND UM.PRIMARY_LOCATION_ID = " . intval($PK_LOCATION) . "
+                    AND U.PK_ACCOUNT_MASTER = " . intval($PK_ACCOUNT_MASTER) . "
+                    LIMIT 1
+                ");
             if ($r && $r->RecordCount() > 0) {
                 $PK_USER        = $r->fields['PK_USER'];
                 $PK_USER_MASTER = $r->fields['PK_USER_MASTER'];
@@ -644,22 +644,22 @@ function handleCustomerEnrollmentsUpload()
         if ($PK_USER == 0 && $email !== '') {
             $email_escaped = addslashes($email);
             $r = $db->Execute("
-                SELECT U.PK_USER, UM.PK_USER_MASTER, U.USER_ID, U.UNIQUE_ID
-                FROM DOA_USERS U
-                INNER JOIN DOA_USER_MASTER UM ON U.PK_USER = UM.PK_USER
-                WHERE U.EMAIL_ID = '$email_escaped'
-                  AND UM.PRIMARY_LOCATION_ID = " . intval($PK_LOCATION) . "
-                  AND U.PK_ACCOUNT_MASTER = " . intval($PK_ACCOUNT_MASTER) . "
-                ORDER BY U.PK_USER DESC
-                LIMIT 1
-            ");
+                    SELECT U.PK_USER, UM.PK_USER_MASTER, U.USER_ID, U.UNIQUE_ID
+                    FROM DOA_USERS U
+                    INNER JOIN DOA_USER_MASTER UM ON U.PK_USER = UM.PK_USER
+                    WHERE U.EMAIL_ID = '$email_escaped'
+                    AND UM.PRIMARY_LOCATION_ID = " . intval($PK_LOCATION) . "
+                    AND U.PK_ACCOUNT_MASTER = " . intval($PK_ACCOUNT_MASTER) . "
+                    ORDER BY U.PK_USER DESC
+                    LIMIT 1
+                ");
             if ($r && $r->RecordCount() > 0) {
                 $PK_USER        = $r->fields['PK_USER'];
                 $PK_USER_MASTER = $r->fields['PK_USER_MASTER'];
                 $USER_ID        = $r->fields['USER_ID'];
-                // Back-fill UNIQUE_ID if empty
-                if ($MINDBODY_CLIENT_ID_INT > 0 && (empty($r->fields['UNIQUE_ID']) || $r->fields['UNIQUE_ID'] == 0)) {
-                    $db->Execute("UPDATE DOA_USERS SET UNIQUE_ID = " . $MINDBODY_CLIENT_ID_INT . " WHERE PK_USER = " . intval($PK_USER));
+                // Back-fill USER_ID if empty
+                if ($MINDBODY_CLIENT_ID_INT > 0 && (empty($r->fields['USER_ID']) || $r->fields['USER_ID'] == 0)) {
+                    $db->Execute("UPDATE DOA_USERS SET USER_ID = " . $MINDBODY_CLIENT_ID_INT . " WHERE PK_USER = " . intval($PK_USER));
                 }
             }
         }
@@ -687,8 +687,9 @@ function handleCustomerEnrollmentsUpload()
                 $USER_DATA['ACTIVE'] = 0;
             }
             if ($MINDBODY_CLIENT_ID_INT > 0) {
-                $USER_DATA['UNIQUE_ID'] = $MINDBODY_CLIENT_ID_INT;
+                $USER_DATA['USER_ID'] = $MINDBODY_CLIENT_ID_INT;
             }
+            $USER_DATA['UNIQUE_ID'] = getNextUniqueId();
             $USER_DATA['CREATED_BY']        = $_SESSION['PK_USER'];
             $USER_DATA['CREATED_ON']        = date("Y-m-d H:i");
             db_perform('DOA_USERS', $USER_DATA, 'insert');
@@ -1646,19 +1647,19 @@ function resolveEnrollmentForSchedule($db, $db_account, $PK_ACCOUNT_MASTER, $PK_
         return [false, "CLIENT_ID '{$CLIENT_ID}' is not a valid numeric ID", null];
     }
 
-    // 1. Master DB: find user matching this UNIQUE_ID and PRIMARY_LOCATION_ID
+    // 1. Master DB: find user matching this USER_ID and PRIMARY_LOCATION_ID
     $um = $db->Execute("
-        SELECT U.PK_USER, UM.PK_USER_MASTER
-        FROM DOA_USERS U
-        INNER JOIN DOA_USER_MASTER UM ON UM.PK_USER = U.PK_USER
-        WHERE U.UNIQUE_ID = " . $CLIENT_ID_INT . "
-          AND U.PK_ACCOUNT_MASTER = " . intval($PK_ACCOUNT_MASTER) . "
-          AND UM.PRIMARY_LOCATION_ID = " . intval($PK_LOCATION) . "
-        LIMIT 1
-    ");
+            SELECT U.PK_USER, UM.PK_USER_MASTER
+            FROM DOA_USERS U
+            INNER JOIN DOA_USER_MASTER UM ON UM.PK_USER = U.PK_USER
+            WHERE U.USER_ID = " . $CLIENT_ID_INT . "
+            AND U.PK_ACCOUNT_MASTER = " . intval($PK_ACCOUNT_MASTER) . "
+            AND UM.PRIMARY_LOCATION_ID = " . intval($PK_LOCATION) . "
+            LIMIT 1
+        ");
 
     if (!$um || $um->RecordCount() == 0) {
-        return [false, "CLIENT_ID {$CLIENT_ID} not found (no user profile for UNIQUE_ID {$CLIENT_ID_INT} at location {$PK_LOCATION})", null];
+        return [false, "CLIENT_ID {$CLIENT_ID} not found (no user profile for USER_ID {$CLIENT_ID_INT} at location {$PK_LOCATION})", null];
     }
 
     $PK_USER        = (int)$um->fields['PK_USER'];          // <-- needed for card lookup
@@ -2073,19 +2074,18 @@ function handleAppointmentsUpload()
 
         if ($mb_id_int > 0) {
             $cust = $db->Execute("
-                SELECT U.PK_USER, UM.PK_USER_MASTER
-                FROM DOA_USERS U
-                INNER JOIN DOA_USER_MASTER UM ON U.PK_USER = UM.PK_USER
-                WHERE U.UNIQUE_ID = " . $mb_id_int . "
-                  AND UM.PRIMARY_LOCATION_ID = " . intval($PK_LOCATION) . "
-                  AND U.PK_ACCOUNT_MASTER = " . intval($PK_ACCOUNT_MASTER) . "
-                LIMIT 1
-            ");
+                        SELECT U.PK_USER, UM.PK_USER_MASTER
+                        FROM DOA_USERS U
+                        INNER JOIN DOA_USER_MASTER UM ON U.PK_USER = UM.PK_USER
+                        WHERE U.USER_ID = " . $mb_id_int . "
+                        AND UM.PRIMARY_LOCATION_ID = " . intval($PK_LOCATION) . "
+                        AND U.PK_ACCOUNT_MASTER = " . intval($PK_ACCOUNT_MASTER) . "
+                        LIMIT 1
+                    ");
             if ($cust && $cust->RecordCount() > 0) {
                 $PK_USER        = $cust->fields['PK_USER'];
                 $PK_USER_MASTER = $cust->fields['PK_USER_MASTER'];
             } else if (!$is_todo) {
-                // If it's a regular lesson, we NEED the customer
                 $skipped_rows[] = "Line $lineNumber — no customer with MINDBODY_CLIENT_ID {$mb_id_int} in location {$PK_LOCATION}";
                 $lineNumber++;
                 continue;
