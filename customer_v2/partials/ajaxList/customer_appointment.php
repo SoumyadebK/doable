@@ -325,11 +325,11 @@ if ($source !== 'customer_modal') {
 <?php endif; ?>
 
 <?php if ($source === 'customer_modal') { ?>
-    <button
+    <!-- <button
         type="button"
         class="btn-secondary w-100 m-1"
         data-user="<?php echo $PK_USER_MASTER; ?>"
         onclick="loadCreateAppointmentModal(this.dataset.user)">
         Add Appointment
-    </button>
+    </button> -->
 <?php } ?>

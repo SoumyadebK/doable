@@ -346,7 +346,7 @@ if ($TYPE == 'appointment') {
             </div>
             <div class="col-8 col-md-8">
                 <div class="form-group serviceprovider">
-                    <select class="form-control" required name="SERVICE_PROVIDER_ID" id="SERVICE_PROVIDER_ID" onchange="getSlots(this)" required>
+                    <select class="form-control" name="SERVICE_PROVIDER_ID" id="SERVICE_PROVIDER_ID" onchange="getSlots(this)" disabled>
                         <option value="">Select <?= $service_provider_title ?></option>
                         <?php
                         $selected_service_provider = '';
@@ -376,7 +376,7 @@ if ($TYPE == 'appointment') {
             </div>
             <div class="col-8 col-md-8">
                 <div class="form-group" id="scheduling_code_select">
-                    <select class=" form-control" required name="PK_SCHEDULING_CODE" id="PK_SCHEDULING_CODE" onchange="getSlots(this)" required>
+                    <select class=" form-control" name="PK_SCHEDULING_CODE" id="PK_SCHEDULING_CODE" onchange="getSlots(this)" disabled>
                         <option value="">Select Scheduling Code</option>
                         <?php
                         $row = $db_account->Execute("SELECT DOA_SCHEDULING_CODE.`PK_SCHEDULING_CODE`, DOA_SCHEDULING_CODE.`SCHEDULING_CODE`, DOA_SCHEDULING_CODE.`SCHEDULING_NAME`, DOA_SCHEDULING_CODE.`DURATION` FROM `DOA_SCHEDULING_CODE` LEFT JOIN DOA_SCHEDULING_SERVICE ON DOA_SCHEDULING_CODE.PK_SCHEDULING_CODE=DOA_SCHEDULING_SERVICE.PK_SCHEDULING_CODE WHERE PK_LOCATION IN (" . $PK_LOCATION . ") AND DOA_SCHEDULING_CODE.`ACTIVE` = 1 AND DOA_SCHEDULING_SERVICE.PK_SERVICE_MASTER=" . $PK_SERVICE_MASTER . " ORDER BY CASE WHEN DOA_SCHEDULING_CODE.SORT_ORDER IS NULL THEN 1 ELSE 0 END, DOA_SCHEDULING_CODE.SORT_ORDER");
@@ -401,10 +401,10 @@ if ($TYPE == 'appointment') {
             </div>
             <div class="col-8 col-md-8">
                 <div class="form-group d-flex gap-3" id="datetime">
-                    <input type="text" class="form-control datepicker-normal" name="APPOINTMENT_DATE" id="APPOINTMENT_DATE_EDIT" style="min-width: 110px;" placeholder="MM/DD/YYYY" value="<?= date('m/d/Y', strtotime($DATE)) ?>" style="min-width: 110px;">
-                    <input type="text" class="form-control" value="<?= $START_TIME . ' - ' . $END_TIME ?>" readonly>
+                    <input type="text" class="form-control datepicker-normal" name="APPOINTMENT_DATE" id="APPOINTMENT_DATE_EDIT" style="min-width: 110px;" placeholder="MM/DD/YYYY" value="<?= date('m/d/Y', strtotime($DATE)) ?>" style="min-width: 110px;" disabled>
+                    <input type="text" class="form-control" value="<?= $START_TIME . ' - ' . $END_TIME ?>" disabled>
                 </div>
-                <button type="button" class="btn-available fw-semibold f12 bg-transparent p-0 border-0 d-flex align-items-center gap-2 ms-auto mt-2" onclick="getSlots(this)">
+                <!-- <button type="button" class="btn-available fw-semibold f12 bg-transparent p-0 border-0 d-flex align-items-center gap-2 ms-auto mt-2" onclick="getSlots(this)">
                     <span>Show Availability</span>
                     <svg xmlns="http://www.w3.org/2000/svg" id="Layer_1" enable-background="new 0 0 512 512" viewBox="0 0 512 512" width="13px" height="13px" fill="#000">
                         <path d="m256 374.3c-3 0-6-1.1-8.2-3.4l-213.4-213.3c-4.6-4.6-4.6-11.9 0-16.5s11.9-4.6 16.5 0l205.1 205.1 205.1-205.1c4.6-4.6 11.9-4.6 16.5 0s4.6 11.9 0 16.5l-213.4 213.3c-2.2 2.3-5.2 3.4-8.2 3.4z" />
@@ -412,7 +412,7 @@ if ($TYPE == 'appointment') {
                 </button>
                 <div class="slot_div mt-2" style="display: none;">
 
-                </div>
+                </div> -->
             </div>
         </div>
 
@@ -430,7 +430,7 @@ if ($TYPE == 'appointment') {
             <input type="hidden" name="PK_APPOINTMENT_STATUS_OLD" value="<?= $PK_APPOINTMENT_STATUS ?>">
             <div class="col-8 col-md-8">
                 <div class="form-group" id="scheduling_code_select">
-                    <select class="form-control" name="PK_APPOINTMENT_STATUS_NEW" id="PK_APPOINTMENT_STATUS" onchange="changeAppointmentStatus(this)" <?= ($PK_APPOINTMENT_STATUS == 2) ? 'disabled' : '' ?>>
+                    <select class="form-control" name="PK_APPOINTMENT_STATUS_NEW" id="PK_APPOINTMENT_STATUS" onchange="changeAppointmentStatus(this)" disabled>
                         <option value="1">Select Status</option>
                         <?php
                         $selected_status = '';
@@ -482,7 +482,7 @@ if ($TYPE == 'appointment') {
             </div>
             <div class="col-8 col-md-8">
                 <div class="form-group">
-                    <textarea class="form-control" name="COMMENT"><?= $COMMENT ?></textarea>
+                    <textarea class="form-control" name="COMMENT" disabled><?= $COMMENT ?></textarea>
                 </div>
             </div>
         </div>
@@ -529,99 +529,106 @@ if ($TYPE == 'appointment') {
 
         <hr class="mb-3">
 
-        <div class="row" style="margin-top: 20px;">
-            <div class="col-4 col-md-4">
-                <div class="d-flex gap-2 align-items-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Capa_1" x="0px" y="0px" viewBox="0 0 512 512" style="enable-background:new 0 0 512 512;" xml:space="preserve" width="24px" height="19px" fill="transparent">
-                        <path d="M487.104,24.954c-33.274-33.269-87.129-33.273-120.407,0L51.948,339.665c-2.098,2.097-3.834,4.825-4.831,7.817 L1.057,485.647c-5.2,15.598,9.679,30.503,25.298,25.296l138.182-46.055c2.922-0.974,5.665-2.678,7.819-4.831l314.748-314.711 C520.299,112.154,520.299,58.146,487.104,24.954z M51.654,460.352l23.177-69.525l46.356,46.35L51.654,460.352z M158.214,417.634 l-63.837-63.829l267.272-267.24l63.837,63.83L158.214,417.634z M458.818,117.065l-5.049,5.049l-63.837-63.83l5.049-5.048 c17.602-17.597,46.239-17.597,63.837,0C476.419,70.833,476.419,99.467,458.818,117.065z" />
-                    </svg>
-                    <label class="mb-0">Image 1</label>
+        <?php if ($IMAGE != '') { ?>
+            <div class="row" style="margin-top: 20px;">
+                <div class="col-4 col-md-4">
+                    <div class="d-flex gap-2 align-items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Capa_1" x="0px" y="0px" viewBox="0 0 512 512" style="enable-background:new 0 0 512 512;" xml:space="preserve" width="24px" height="19px" fill="transparent">
+                            <path d="M487.104,24.954c-33.274-33.269-87.129-33.273-120.407,0L51.948,339.665c-2.098,2.097-3.834,4.825-4.831,7.817 L1.057,485.647c-5.2,15.598,9.679,30.503,25.298,25.296l138.182-46.055c2.922-0.974,5.665-2.678,7.819-4.831l314.748-314.711 C520.299,112.154,520.299,58.146,487.104,24.954z M51.654,460.352l23.177-69.525l46.356,46.35L51.654,460.352z M158.214,417.634 l-63.837-63.829l267.272-267.24l63.837,63.83L158.214,417.634z M458.818,117.065l-5.049,5.049l-63.837-63.83l5.049-5.048 c17.602-17.597,46.239-17.597,63.837,0C476.419,70.833,476.419,99.467,458.818,117.065z" />
+                        </svg>
+                        <label class="mb-0">Image 1</label>
+                    </div>
+                </div>
+                <div class="col-8 col-md-8">
+                    <div class="form-group">
+                        <!-- <input type="file" class="form-control" name="IMAGE" id="IMAGE"> -->
+                        <img src="<?= $IMAGE ?>" onclick="window.open('<?= $IMAGE ?>', '_blank')" style="cursor: pointer; margin-top: 10px; margin-bottom: 10px; max-width: 150px; height: auto;">
+                        <?php if ((in_array('Calendar Delete', $PERMISSION_ARRAY) || in_array('Appointments Delete', $PERMISSION_ARRAY)) && ($IMAGE != '')) { ?>
+                            <a href="javascript:" onclick='ConfirmDeleteImage(<?= $PK_APPOINTMENT_MASTER ?>, 1);' style="color: red;"><i class="fa fa-trash"></i></a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                        <?php } ?>
+                    </div>
                 </div>
             </div>
-            <div class="col-8 col-md-8">
-                <div class="form-group">
-                    <input type="file" class="form-control" name="IMAGE" id="IMAGE">
-                    <img src="<?= $IMAGE ?>" onclick="window.open('<?= $IMAGE ?>', '_blank')" style="cursor: pointer; margin-top: 10px; margin-bottom: 10px; max-width: 150px; height: auto;">
-                    <?php if ((in_array('Calendar Delete', $PERMISSION_ARRAY) || in_array('Appointments Delete', $PERMISSION_ARRAY)) && ($IMAGE != '')) { ?>
-                        <a href="javascript:" onclick='ConfirmDeleteImage(<?= $PK_APPOINTMENT_MASTER ?>, 1);' style="color: red;"><i class="fa fa-trash"></i></a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                    <?php } ?>
-                </div>
-            </div>
-        </div>
+        <?php } ?>
 
-        <div class="row">
-            <div class="col-4 col-md-4">
-                <div class="d-flex gap-2 align-items-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Capa_1" x="0px" y="0px" viewBox="0 0 512 512" style="enable-background:new 0 0 512 512;" xml:space="preserve" width="24px" height="19px" fill="transparent">
-                        <path d="M487.104,24.954c-33.274-33.269-87.129-33.273-120.407,0L51.948,339.665c-2.098,2.097-3.834,4.825-4.831,7.817 L1.057,485.647c-5.2,15.598,9.679,30.503,25.298,25.296l138.182-46.055c2.922-0.974,5.665-2.678,7.819-4.831l314.748-314.711 C520.299,112.154,520.299,58.146,487.104,24.954z M51.654,460.352l23.177-69.525l46.356,46.35L51.654,460.352z M158.214,417.634 l-63.837-63.829l267.272-267.24l63.837,63.83L158.214,417.634z M458.818,117.065l-5.049,5.049l-63.837-63.83l5.049-5.048 c17.602-17.597,46.239-17.597,63.837,0C476.419,70.833,476.419,99.467,458.818,117.065z" />
-                    </svg>
-                    <label class="mb-0">Image 2</label>
+        <?php if ($IMAGE_2 != '') { ?>
+            <div class="row">
+                <div class="col-4 col-md-4">
+                    <div class="d-flex gap-2 align-items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Capa_1" x="0px" y="0px" viewBox="0 0 512 512" style="enable-background:new 0 0 512 512;" xml:space="preserve" width="24px" height="19px" fill="transparent">
+                            <path d="M487.104,24.954c-33.274-33.269-87.129-33.273-120.407,0L51.948,339.665c-2.098,2.097-3.834,4.825-4.831,7.817 L1.057,485.647c-5.2,15.598,9.679,30.503,25.298,25.296l138.182-46.055c2.922-0.974,5.665-2.678,7.819-4.831l314.748-314.711 C520.299,112.154,520.299,58.146,487.104,24.954z M51.654,460.352l23.177-69.525l46.356,46.35L51.654,460.352z M158.214,417.634 l-63.837-63.829l267.272-267.24l63.837,63.83L158.214,417.634z M458.818,117.065l-5.049,5.049l-63.837-63.83l5.049-5.048 c17.602-17.597,46.239-17.597,63.837,0C476.419,70.833,476.419,99.467,458.818,117.065z" />
+                        </svg>
+                        <label class="mb-0">Image 2</label>
+                    </div>
+                </div>
+                <div class="col-8 col-md-8">
+                    <div class="form-group">
+                        <!-- <input type="file" class="form-control" name="IMAGE_2" id="IMAGE_2"> -->
+                        <img src="<?= $IMAGE_2 ?>" onclick="window.open('<?= $IMAGE_2 ?>', '_blank')" style="cursor: pointer; margin-top: 10px; margin-bottom: 10px; max-width: 150px; height: auto;">
+                        <?php if ((in_array('Calendar Delete', $PERMISSION_ARRAY) || in_array('Appointments Delete', $PERMISSION_ARRAY)) && ($IMAGE_2 != '')) { ?>
+                            <a href="javascript:" onclick='ConfirmDeleteImage(<?= $PK_APPOINTMENT_MASTER ?>, 2);' style="color: red;"><i class="fa fa-trash"></i></a>
+                        <?php } ?>
+                    </div>
                 </div>
             </div>
-            <div class="col-8 col-md-8">
-                <div class="form-group">
-                    <input type="file" class="form-control" name="IMAGE_2" id="IMAGE_2">
-                    <img src="<?= $IMAGE_2 ?>" onclick="window.open('<?= $IMAGE_2 ?>', '_blank')" style="cursor: pointer; margin-top: 10px; margin-bottom: 10px; max-width: 150px; height: auto;">
-                    <?php if ((in_array('Calendar Delete', $PERMISSION_ARRAY) || in_array('Appointments Delete', $PERMISSION_ARRAY)) && ($IMAGE_2 != '')) { ?>
-                        <a href="javascript:" onclick='ConfirmDeleteImage(<?= $PK_APPOINTMENT_MASTER ?>, 2);' style="color: red;"><i class="fa fa-trash"></i></a>
-                    <?php } ?>
-                </div>
-            </div>
-        </div>
+        <?php } ?>
 
 
+        <?php if ($VIDEO != '') { ?>
+            <div class="row">
+                <div class="col-4 col-md-4">
+                    <div class="d-flex gap-2 align-items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Capa_1" x="0px" y="0px" viewBox="0 0 512 512" style="enable-background:new 0 0 512 512;" xml:space="preserve" width="24px" height="19px" fill="transparent">
+                            <path d="M487.104,24.954c-33.274-33.269-87.129-33.273-120.407,0L51.948,339.665c-2.098,2.097-3.834,4.825-4.831,7.817 L1.057,485.647c-5.2,15.598,9.679,30.503,25.298,25.296l138.182-46.055c2.922-0.974,5.665-2.678,7.819-4.831l314.748-314.711 C520.299,112.154,520.299,58.146,487.104,24.954z M51.654,460.352l23.177-69.525l46.356,46.35L51.654,460.352z M158.214,417.634 l-63.837-63.829l267.272-267.24l63.837,63.83L158.214,417.634z M458.818,117.065l-5.049,5.049l-63.837-63.83l5.049-5.048 c17.602-17.597,46.239-17.597,63.837,0C476.419,70.833,476.419,99.467,458.818,117.065z" />
+                        </svg>
+                        <label class="mb-0">Video 1</label>
+                    </div>
+                </div>
+                <div class="col-8 col-md-8">
+                    <div class="form-group">
+                        <!-- <input type="file" class="form-control" name="VIDEO" id="VIDEO" accept="video/*"> -->
+                        <?php if ($VIDEO != '') { ?>
+                            <div style="display: flex; align-items: center; gap: 4px; margin-top: 10px">
+                                <video width="240" height="135" controls onclick="window.open('<?= $VIDEO ?>', '_blank')" style="cursor: pointer;">
+                                    <source src="<?= $VIDEO ?>" type="video/mp4">
+                                </video>
+                                <?php if (in_array('Calendar Delete', $PERMISSION_ARRAY) || in_array('Appointments Delete', $PERMISSION_ARRAY)) { ?>
+                                    <a href="javascript:" onclick='ConfirmDeleteVideo(<?= $PK_APPOINTMENT_MASTER ?>, 1);' style="color: red;"><i class="fa fa-trash"></i></a>
+                                <?php } ?>
+                            </div>
+                        <?php } ?>
+                    </div>
+                </div>
+            </div>
+        <?php } ?>
 
-        <div class="row">
-            <div class="col-4 col-md-4">
-                <div class="d-flex gap-2 align-items-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Capa_1" x="0px" y="0px" viewBox="0 0 512 512" style="enable-background:new 0 0 512 512;" xml:space="preserve" width="24px" height="19px" fill="transparent">
-                        <path d="M487.104,24.954c-33.274-33.269-87.129-33.273-120.407,0L51.948,339.665c-2.098,2.097-3.834,4.825-4.831,7.817 L1.057,485.647c-5.2,15.598,9.679,30.503,25.298,25.296l138.182-46.055c2.922-0.974,5.665-2.678,7.819-4.831l314.748-314.711 C520.299,112.154,520.299,58.146,487.104,24.954z M51.654,460.352l23.177-69.525l46.356,46.35L51.654,460.352z M158.214,417.634 l-63.837-63.829l267.272-267.24l63.837,63.83L158.214,417.634z M458.818,117.065l-5.049,5.049l-63.837-63.83l5.049-5.048 c17.602-17.597,46.239-17.597,63.837,0C476.419,70.833,476.419,99.467,458.818,117.065z" />
-                    </svg>
-                    <label class="mb-0">Video 1</label>
+        <?php if ($VIDEO_2 != '') { ?>
+            <div class="row" style="margin-top: 20px;">
+                <div class="col-4 col-md-4">
+                    <div class="d-flex gap-2 align-items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Capa_1" x="0px" y="0px" viewBox="0 0 512 512" style="enable-background:new 0 0 512 512;" xml:space="preserve" width="24px" height="19px" fill="transparent">
+                            <path d="M487.104,24.954c-33.274-33.269-87.129-33.273-120.407,0L51.948,339.665c-2.098,2.097-3.834,4.825-4.831,7.817 L1.057,485.647c-5.2,15.598,9.679,30.503,25.298,25.296l138.182-46.055c2.922-0.974,5.665-2.678,7.819-4.831l314.748-314.711 C520.299,112.154,520.299,58.146,487.104,24.954z M51.654,460.352l23.177-69.525l46.356,46.35L51.654,460.352z M158.214,417.634 l-63.837-63.829l267.272-267.24l63.837,63.83L158.214,417.634z M458.818,117.065l-5.049,5.049l-63.837-63.83l5.049-5.048 c17.602-17.597,46.239-17.597,63.837,0C476.419,70.833,476.419,99.467,458.818,117.065z" />
+                        </svg>
+                        <label class="mb-0">Video 2</label>
+                    </div>
+                </div>
+                <div class="col-8 col-md-8">
+                    <div class="form-group">
+                        <!-- <input type="file" class="form-control" name="VIDEO_2" id="VIDEO_2" accept="video/*"> -->
+                        <?php if ($VIDEO_2 != '') { ?>
+                            <div style="display: flex; align-items: center; gap: 4px; margin-top: 10px">
+                                <video width="240" height="135" controls onclick="window.open('<?= $VIDEO_2 ?>', '_blank')" style="cursor: pointer;">
+                                    <source src="<?= $VIDEO_2 ?>" type="video/mp4">
+                                </video>
+                                <?php if (in_array('Calendar Delete', $PERMISSION_ARRAY) || in_array('Appointments Delete', $PERMISSION_ARRAY)) { ?>
+                                    <a href="javascript:" onclick='ConfirmDeleteVideo(<?= $PK_APPOINTMENT_MASTER ?>, 2);' style="color: red;"><i class="fa fa-trash"></i></a>
+                                <?php } ?>
+                            </div>
+                        <?php } ?>
+                    </div>
                 </div>
             </div>
-            <div class="col-8 col-md-8">
-                <div class="form-group">
-                    <input type="file" class="form-control" name="VIDEO" id="VIDEO" accept="video/*">
-                    <?php if ($VIDEO != '') { ?>
-                        <div style="display: flex; align-items: center; gap: 4px; margin-top: 10px">
-                            <video width="240" height="135" controls onclick="window.open('<?= $VIDEO ?>', '_blank')" style="cursor: pointer;">
-                                <source src="<?= $VIDEO ?>" type="video/mp4">
-                            </video>
-                            <?php if (in_array('Calendar Delete', $PERMISSION_ARRAY) || in_array('Appointments Delete', $PERMISSION_ARRAY)) { ?>
-                                <a href="javascript:" onclick='ConfirmDeleteVideo(<?= $PK_APPOINTMENT_MASTER ?>, 1);' style="color: red;"><i class="fa fa-trash"></i></a>
-                            <?php } ?>
-                        </div>
-                    <?php } ?>
-                </div>
-            </div>
-        </div>
-
-        <div class="row" style="margin-top: 20px;">
-            <div class="col-4 col-md-4">
-                <div class="d-flex gap-2 align-items-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Capa_1" x="0px" y="0px" viewBox="0 0 512 512" style="enable-background:new 0 0 512 512;" xml:space="preserve" width="24px" height="19px" fill="transparent">
-                        <path d="M487.104,24.954c-33.274-33.269-87.129-33.273-120.407,0L51.948,339.665c-2.098,2.097-3.834,4.825-4.831,7.817 L1.057,485.647c-5.2,15.598,9.679,30.503,25.298,25.296l138.182-46.055c2.922-0.974,5.665-2.678,7.819-4.831l314.748-314.711 C520.299,112.154,520.299,58.146,487.104,24.954z M51.654,460.352l23.177-69.525l46.356,46.35L51.654,460.352z M158.214,417.634 l-63.837-63.829l267.272-267.24l63.837,63.83L158.214,417.634z M458.818,117.065l-5.049,5.049l-63.837-63.83l5.049-5.048 c17.602-17.597,46.239-17.597,63.837,0C476.419,70.833,476.419,99.467,458.818,117.065z" />
-                    </svg>
-                    <label class="mb-0">Video 2</label>
-                </div>
-            </div>
-            <div class="col-8 col-md-8">
-                <div class="form-group">
-                    <input type="file" class="form-control" name="VIDEO_2" id="VIDEO_2" accept="video/*">
-                    <?php if ($VIDEO_2 != '') { ?>
-                        <div style="display: flex; align-items: center; gap: 4px; margin-top: 10px">
-                            <video width="240" height="135" controls onclick="window.open('<?= $VIDEO_2 ?>', '_blank')" style="cursor: pointer;">
-                                <source src="<?= $VIDEO_2 ?>" type="video/mp4">
-                            </video>
-                            <?php if (in_array('Calendar Delete', $PERMISSION_ARRAY) || in_array('Appointments Delete', $PERMISSION_ARRAY)) { ?>
-                                <a href="javascript:" onclick='ConfirmDeleteVideo(<?= $PK_APPOINTMENT_MASTER ?>, 2);' style="color: red;"><i class="fa fa-trash"></i></a>
-                            <?php } ?>
-                        </div>
-                    <?php } ?>
-                </div>
-            </div>
-        </div>
+        <?php } ?>
 
     </form>
     <!-- End Appointment Details -->

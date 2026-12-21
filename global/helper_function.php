@@ -1734,6 +1734,7 @@ function sendSMS($PK_LOCATION, $to_phone, $message)
         $TRIGGER_TIME = date('Y-m-d H:i:s');
         $db->Execute("INSERT INTO DOA_SMS_LOG (IS_ERROR, ERROR_MESSAGE, PK_LOCATION, PK_USER_MASTER, PHONE_NUMBER, MESSAGE, TRIGGER_TIME) VALUES ($IS_ERROR, '" . addslashes($ERROR_MESSAGE) . "', $PK_LOCATION, $PK_USER_MASTER, '$PHONE_NUMBER', '" . addslashes($MESSAGE) . "', '$TRIGGER_TIME')");
     }
+    return $IS_ERROR;
 }
 
 
