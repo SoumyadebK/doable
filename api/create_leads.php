@@ -1,4 +1,7 @@
 <?php
+header('Content-Type: application/json');
+header('Access-Control-Allow-Origin: *');
+
 require_once("../global/config.php");
 require_once("../global/vendor/twilio/sdk/src/Twilio/autoload.php");
 
@@ -72,10 +75,18 @@ if (!empty($postData)) {
         $LEADS_DATA['CREATED_ON']  = date("Y-m-d H:i");
         db_perform('DOA_LEADS', $LEADS_DATA, 'insert');
 
-        $location_data = $db->Execute("SELECT LOCATION_NAME, PHONE FROM DOA_LOCATION WHERE PK_LOCATION = '$PK_LOCATION'");
-        $message = "Hi " . $postData['FIRST_NAME'] . " " . $postData['LAST_NAME'] . ", thanks for reaching out to " . $location_data->fields['LOCATION_NAME'] . "! We've got your message and someone from our team will follow up soon. This is a no-reply number, so if you have any urgent questions, please give us a call at " . $location_data->fields['PHONE'] . ".";
+        $PK_LEADS = $db->Insert_ID();
 
-        sendSMS($PK_LOCATION, $postData['PHONE'], $message);
+        if ($PK_LEADS > 0) {
+            $location_data = $db->Execute("SELECT LOCATION_NAME, PHONE FROM DOA_LOCATION WHERE PK_LOCATION = '$PK_LOCATION'");
+            $message = "Hi " . $postData['FIRST_NAME'] . " " . $postData['LAST_NAME'] . ", thanks for reaching out to " . $location_data->fields['LOCATION_NAME'] . "! We've got your message and someone from our team will follow up soon. This is a no-reply number, so if you have any urgent questions, please give us a call at " . $location_data->fields['PHONE'] . ".";
+            sendSMS($PK_LOCATION, $postData['PHONE'], $message);
+        } else {
+            $return_data['success'] = 0;
+            $return_data['message'] = 'Unable to create leads';
+            echo json_encode($return_data);
+            exit;
+        }
     } else {
         $LEADS_DATA['ACTIVE'] = $postData['ACTIVE'];
         $LEADS_DATA['EDITED_BY'] = 0;
