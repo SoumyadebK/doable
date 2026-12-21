@@ -1069,15 +1069,16 @@ function saveProfileData($RESPONSE_DATA)
     $USER_DATA['ZIP'] = $RESPONSE_DATA['ZIP'];
     $USER_DATA['NOTES'] = $RESPONSE_DATA['NOTES'];
     $USER_DATA['IS_DELETED'] = 0;
+    $USER_DATA['UNIQUE_ID'] = getNextUniqueId();
 
-    if (empty($RESPONSE_DATA['UNIQUE_ID'])) {
+    /* if (empty($RESPONSE_DATA['UNIQUE_ID'])) {
         $row = $db->Execute("SELECT UNIQUE_ID FROM DOA_USERS ORDER BY UNIQUE_ID DESC LIMIT 1");
         if ($row->RecordCount() > 0 && $row->fields['UNIQUE_ID'] > 0) {
             $USER_DATA['UNIQUE_ID']  =  intval($row->fields['UNIQUE_ID']) + 1;
         } else {
             $USER_DATA['UNIQUE_ID']  =  300580;
         }
-    }
+    } */
 
     $PK_USER_MASTER = 0;
     $PK_CUSTOMER_DETAILS = 0;
@@ -4489,14 +4490,15 @@ function addNewCustomer($RESPONSE_DATA)
         $USER_DATA['JOINING_DATE'] = date("Y-m-d H:i");
         $USER_DATA['CREATED_BY'] = $_SESSION['PK_USER'];
         $USER_DATA['CREATED_ON'] = date("Y-m-d H:i");
+        $USER_DATA['UNIQUE_ID'] = getNextUniqueId();
 
         // Generate UNIQUE_ID
-        $row = $db->Execute("SELECT UNIQUE_ID FROM DOA_USERS ORDER BY UNIQUE_ID DESC LIMIT 1");
+        /* $row = $db->Execute("SELECT UNIQUE_ID FROM DOA_USERS ORDER BY UNIQUE_ID DESC LIMIT 1");
         if ($row->RecordCount() > 0 && $row->fields['UNIQUE_ID'] > 0) {
             $USER_DATA['UNIQUE_ID'] = intval($row->fields['UNIQUE_ID']) + 1;
         } else {
             $USER_DATA['UNIQUE_ID'] = 300580;
-        }
+        } */
 
         // Insert into DOA_USERS (master database)
         db_perform('DOA_USERS', $USER_DATA, 'insert');
@@ -4859,14 +4861,14 @@ function updateCustomerProfileDetails($RESPONSE_DATA)
     $USER_DATA['NOTES'] = $RESPONSE_DATA['NOTES'];
     /* $USER_DATA['IS_DELETED'] = 0; */
 
-    if (empty($RESPONSE_DATA['UNIQUE_ID'])) {
+    /* if (empty($RESPONSE_DATA['UNIQUE_ID'])) {
         $row = $db->Execute("SELECT UNIQUE_ID FROM DOA_USERS ORDER BY UNIQUE_ID DESC LIMIT 1");
         if ($row->RecordCount() > 0 && $row->fields['UNIQUE_ID'] > 0) {
             $USER_DATA['UNIQUE_ID']  =  intval($row->fields['UNIQUE_ID']) + 1;
         } else {
             $USER_DATA['UNIQUE_ID']  =  300580;
         }
-    }
+    } */
 
     $PK_USER_MASTER = $RESPONSE_DATA['PK_USER_MASTER'];
     $PK_USER = $RESPONSE_DATA['PK_USER'];
