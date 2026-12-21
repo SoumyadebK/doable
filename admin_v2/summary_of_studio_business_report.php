@@ -42,8 +42,8 @@ if (empty($_GET['week_number'])) {
 }
 $YEAR = date('Y', strtotime($from_date));
 
-$ytd_form_date = firstSundayOfYear($YEAR);
-$prev_form_date = firstSundayOfYear($YEAR - 1);
+$ytd_form_date = date('Y-m-d', strtotime($YEAR . '-01-01'));
+$prev_form_date = date('Y-m-d', strtotime(($YEAR - 1) . '-01-01'));
 
 $weekly_date_condition = "'" . date('Y-m-d', strtotime($from_date)) . "' AND '" . date('Y-m-d', strtotime($to_date)) . "'";
 $net_year_date_condition = "'" . $ytd_form_date . "' AND '" . date('Y-m-d', strtotime($to_date)) . "'";
