@@ -11,7 +11,7 @@ $PK_USER_MASTER = !empty($_GET['master_id']) ? $_GET['master_id'] : 0;
             <th style="text-align: left;" width="25%">Enrollment</th>
             <th style="text-align: center;" width="20%">Due</th>
             <th style="text-align: center;" width="20%">Amount</th>
-            <th style="text-align: center;" width="35%">Action</th>
+            <!-- <th style="text-align: center;" width="35%">Action</th> -->
         </tr>
     </thead>
     <tbody>
@@ -38,10 +38,10 @@ $PK_USER_MASTER = !empty($_GET['master_id']) ? $_GET['master_id'] : 0;
                     <td style="color: <?= $is_past_due ? 'red' : 'black' ?>; text-align: left;"><?= ($enrollment_name . $ENROLLMENT_ID == null) ? $enrollment_name . $payment_due->fields['MISC_ID'] : $enrollment_name . $ENROLLMENT_ID ?></td>
                     <td style="color: <?= $is_past_due ? 'red' : 'black' ?>; text-align: center;"><?= date('m/d/Y', strtotime($payment_due->fields['DUE_DATE'])) ?></td>
                     <td style="color: <?= $is_past_due ? 'red' : 'black' ?>; text-align: center;">$<?= number_format($BILLED_AMOUNT, 2) ?></td>
-                    <td style="color: <?= $is_past_due ? 'red' : 'black' ?>; text-align: center;">
+                    <!-- <td style="color: <?= $is_past_due ? 'red' : 'black' ?>; text-align: center;">
                         <button type="button" class="btn btn-secondary btn-sm" onclick="payNow(<?= $payment_due->fields['PK_ENROLLMENT_MASTER'] ?>, <?= $payment_due->fields['PK_ENROLLMENT_LEDGER'] ?>, <?= $BILLED_AMOUNT ?>, '<?= $ENROLLMENT_ID ?>');" style="margin-bottom: 5px;">Pay Now</button>
                         <button type="button" class="btn btn-secondary btn-sm" onclick="editDueDate(<?= $PK_USER_MASTER ?>, <?= $payment_due->fields['PK_ENROLLMENT_LEDGER'] ?>, '<?= date('m/d/Y', strtotime($payment_due->fields['DUE_DATE'])) ?>', 'billing')">Edit Due Date</button>
-                    </td>
+                    </td> -->
                 </tr>
         <?php $payment_due->MoveNext();
             }

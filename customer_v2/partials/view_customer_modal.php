@@ -274,17 +274,17 @@ while (!$row->EOF) {
             }
             ?>
 
-            <button
+            <!-- <button
                 type="button"
                 class="btn-secondary w-100 m-1"
                 onclick="createCustomerEnrollment(<?= $PK_USER_MASTER ?>)">
                 Add Enrollment
-            </button>
+            </button> -->
         </div>
-        <div class="form-group p-3">
+        <!-- <div class="form-group p-3">
             <label class="mb-2">Internal Note</label>
             <textarea class="form-control"></textarea>
-        </div>
+        </div> -->
     </div>
 
 
@@ -361,7 +361,7 @@ while (!$row->EOF) {
                 }
             }
             ?>
-            <button type="button" class="btn-secondary w-100 m-1">Add Family</button>
+            <!-- <button type="button" class="btn-secondary w-100 m-1">Add Family</button> -->
         </div>
     </div>
 

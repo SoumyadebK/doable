@@ -22,7 +22,10 @@ RewriteRule ^(global|vendor)/ - [F,L]
 
 # Block everything inside uploads/ EXCEPT uploads/blogs/
 
-RewriteRule ^uploads/(?!blogs/) - [F,L]
+# Allow only media files inside uploads/ (any depth, any folder name).
+# Everything else (folder listings, .php, .html, .zip, etc.) is blocked.
+RewriteCond %{REQUEST_URI} !\.(jpe?g|png|gif|webp|mp4|webm|mov|m4v|mp3)$ [NC]
+RewriteRule ^uploads/ - [F,L]
 
 # For uploads: block if NOT a direct file request (i.e. block folder browsing only)
 
