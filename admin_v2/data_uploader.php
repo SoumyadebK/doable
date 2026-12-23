@@ -334,6 +334,9 @@ function handleCustomerEnrollmentsUpload()
         rewind($csvFile);
     }
 
+    // =====================================================
+    // HEADER PARSING
+    // =====================================================
     $headerRow = fgetcsv($csvFile, 10000, ",");
     $col_map = [];
     if ($headerRow) {
@@ -343,11 +346,79 @@ function handleCustomerEnrollmentsUpload()
         }
     }
 
-    if (!isset($col_map['WALLET CREDIT']) || !isset($col_map['WALLET CREDIT NOTE'])) {
-        $upload_error = "Warning: Required columns 'Wallet Credit' or 'Wallet Credit Note' were not found in the CSV header. Wallet credits will not be processed.";
-        // If you want to STOP the upload entirely, uncomment the next line:
-        // return; 
+    // Required columns for the customer enrollment sheet.
+    $required_columns = [
+        'CLIENT_ID',
+        'FIRST NAME',
+        'LAST NAME',
+        'EMAIL',
+        'PHONE NO',
+        'PRIVATES USED',
+        'GROUPS USED',
+        'PARTIES USED',
+        'COACHES USED',
+        'TOTAL COST OF HISTORICAL SERVICES',
+        'PRIVATES REMAINING',
+        'GROUPS REMAINING',
+        'PARTIES REMAINING',
+        'COACHES REMAINING',
+        'TOTAL COST OF REMAINING SERVICES',
+        'AMOUNT OWED ON REMAINING SERVICES',
+        '$ AMOUNT PAID AHEAD OR AMOUNT BEHIND',
+    ];
+
+    $missing_columns = [];
+    foreach ($required_columns as $reqCol) {
+        if (!isset($col_map[$reqCol])) {
+            $missing_columns[] = $reqCol;
+        }
     }
+
+    if (!empty($missing_columns)) {
+        $upload_error = "Upload stopped. Missing required column(s): " . implode(', ', $missing_columns);
+        fclose($csvFile);
+        return;
+    }
+
+    // Optional columns: missing ones become null; nothing else shifts.
+    $optional_columns = [
+        'PARTNER FIRST NAME',
+        'PARTNER LAST NAME',
+        'STATUS',
+        'REMAINING VALUE - PRIVATES',
+        'REMAINING VALUE - GROUPS',
+        'REMAINING VALUE - PARTIES',
+        'REMAINING VALUE - COACHING',
+        'PAYMENT PLAN AMOUNT',
+        'PAYMENT PLAN FREQUENCY',
+        'PAYMENT PLAN NEXT DUE',
+        'PAYMENT PLAN PAYMENTS LEFT',
+        'PACKAGE EXPIRY DATE',
+        'BIRTHDAY',
+        'ADDRESS',
+        'CITY',
+        'PROVINCE / STATE',
+        'POSTAL CODE',
+        'NOTES',
+        'WALLET CREDIT',
+        'WALLET CREDIT NOTE',
+        'ENROLLMENT NAME',
+    ];
+
+    foreach ($optional_columns as $optCol) {
+        if (!isset($col_map[$optCol])) {
+            $col_map[$optCol] = null;
+        }
+    }
+
+    // Read a CSV cell by normalized header name; returns null if column/cell absent.
+    $get = function ($name) use (&$getData, $col_map) {
+        $idx = $col_map[$name] ?? null;
+        if ($idx === null || !isset($getData[$idx])) {
+            return null;
+        }
+        return trim($getData[$idx]);
+    };
 
     $lineNumber = 2;
     $PK_LOCATION = $_POST['PK_LOCATION'];
@@ -374,8 +445,7 @@ function handleCustomerEnrollmentsUpload()
             INNER JOIN DOA_SERVICE_CODE SC ON SC.PK_SERVICE_MASTER = SM.PK_SERVICE_MASTER
             WHERE SC.SERVICE_CODE $op '$code_safe" . ($prefix ? "%" : "") . "'
               AND SM.ACTIVE = 1 AND SM.IS_DELETED = 0
-              -- MUST BELONG TO THE TARGET LOCATION
-              AND SM.PK_LOCATION = $loc_safe 
+              AND SM.PK_LOCATION = $loc_safe
             ORDER BY SC.PK_SERVICE_CODE DESC
             LIMIT 1
         ");
@@ -443,7 +513,6 @@ function handleCustomerEnrollmentsUpload()
         $code_safe = addslashes($code);
         $loc_safe  = intval($PK_LOCATION);
 
-        // STRICT LOOKUP: Only find it if it's attached to the exact location
         $existing = $db_account->Execute("
             SELECT SM.PK_SERVICE_MASTER, SC.PK_SERVICE_CODE
             FROM DOA_SERVICE_MASTER SM
@@ -459,7 +528,6 @@ function handleCustomerEnrollmentsUpload()
             $PK_SERVICE_CODE   = $existing->fields['PK_SERVICE_CODE'];
             $created_rows[] = "• {$label} ({$code}) already exists at this location — reusing";
         } else {
-            // It doesn't exist here, so create a BRAND NEW one for this location
             $SERVICE_MASTER = [
                 'PK_LOCATION'      => $PK_LOCATION,
                 'SERVICE_NAME'     => $label,
@@ -528,28 +596,6 @@ function handleCustomerEnrollmentsUpload()
 
     // ==========================================================
     // CSV LOOP
-    //
-    // Column layout (0-based) with MINDBODY_CLIENT_ID prepended:
-    //   0  MINDBODY_CLIENT_ID
-    //   1  First Name
-    //   2  Last Name
-    //   3  Email
-    //   4  Phone No
-    //   5  Privates Used
-    //   6  Groups Used
-    //   7  Parties Used
-    //   8  Coaches Used
-    //   9  total cost of historical services
-    //   10 Privates Remaining
-    //   11 Groups Remaining
-    //   12 Parties Remaining
-    //   13 Coaches Remaining
-    //   14 total cost of remaining services
-    //   15 amount owed on remaining services
-    //   16 $ Amount Paid Ahead or Amount Behind
-    //   17 Partner First Name
-    //   18 Partner Last Name
-    //   19 Status (Active, Inactive, etc.)
     // ==========================================================
     while (($getData = fgetcsv($csvFile, 10000, ",")) !== FALSE) {
         if ($lineNumber === 1) {
@@ -562,40 +608,43 @@ function handleCustomerEnrollmentsUpload()
             continue;
         }
 
+        // Guard against short rows so named lookups return null instead of shifting.
+        $maxIndex = max(array_values($col_map));
+        if (count($getData) <= $maxIndex) {
+            $getData = array_pad($getData, $maxIndex + 1, null);
+        }
+
         $PK_USER             = 0;
         $PK_USER_MASTER      = 0;
         $USER_ID             = 0;
         $PK_CUSTOMER_DETAILS = 0;
 
-        $TOTAL_LESSONS = 0;          // Reset total lessons
-        $amount_owed_for_misc = 0;   // Reset extra debt carry-over
+        $TOTAL_LESSONS = 0;
+        $amount_owed_for_misc = 0;
 
-        $MINDBODY_CLIENT_ID = trim($getData[0] ?? '');
+        // Read all fields by header name.
+        $MINDBODY_CLIENT_ID = $get('CLIENT_ID') ?? '';
         $MINDBODY_CLIENT_ID_INT = ($MINDBODY_CLIENT_ID === '') ? 0 : (int)$MINDBODY_CLIENT_ID;
 
-        // Reject invalid / out-of-range client IDs before doing any DB work
         if ($MINDBODY_CLIENT_ID_INT > 100000000) {
-            $skipped_rows[] = "Line $lineNumber — MINDBODY_CLIENT_ID '{$MINDBODY_CLIENT_ID}' exceeds the allowed maximum (100000000); row rejected.";
+            $skipped_rows[] = "Line $lineNumber — CLIENT_ID '{$MINDBODY_CLIENT_ID}' exceeds the allowed maximum (100000000); row rejected.";
             $lineNumber++;
             continue;
         }
 
-        $first_name = trim($getData[1] ?? '');
-        $last_name  = trim($getData[2] ?? '');
-        $email      = trim($getData[3] ?? '');
-        $phone      = trim($getData[4] ?? '');
+        $first_name = $get('FIRST NAME') ?? '';
+        $last_name  = $get('LAST NAME')  ?? '';
+        $email      = $get('EMAIL')      ?? '';
+        $phone      = $get('PHONE NO')   ?? '';
 
-        // Extract the new columns based on the headers in your CSV
-        $csv_dob     = isset($col_map['BIRTHDAY']) ? trim($getData[$col_map['BIRTHDAY']] ?? '') : '';
-        $csv_address = isset($col_map['ADDRESS']) ? trim($getData[$col_map['ADDRESS']] ?? '') : '';
-        $csv_city    = isset($col_map['CITY']) ? trim($getData[$col_map['CITY']] ?? '') : '';
-        $csv_state   = isset($col_map['PROVINCE / STATE']) ? trim($getData[$col_map['PROVINCE / STATE']] ?? '') : '';
-        $csv_zip     = isset($col_map['POSTAL CODE']) ? trim($getData[$col_map['POSTAL CODE']] ?? '') : '';
+        $csv_dob     = $get('BIRTHDAY')         ?? '';
+        $csv_address = $get('ADDRESS')          ?? '';
+        $csv_city    = $get('CITY')             ?? '';
+        $csv_state   = $get('PROVINCE / STATE') ?? '';
+        $csv_zip     = $get('POSTAL CODE')      ?? '';
 
-        // Format the birthday to Y-m-d (The function already handles YYYY-MM-DD, MM/DD/YYYY, and DD-MM-YYYY)
         $formatted_dob = normalizeImportDate($csv_dob);
 
-        // Look up the State ID (e.g., convert "GA" to the database PK_STATES)
         $PK_STATES = 0;
         if ($csv_state !== '') {
             $state_escaped = addslashes($csv_state);
@@ -605,31 +654,29 @@ function handleCustomerEnrollmentsUpload()
             }
         }
 
-        $priv_completed  = (float)($getData[5]  ?? 0);
-        $grp_completed   = (float)($getData[6]  ?? 0);
-        $party_completed = (float)($getData[7]  ?? 0);
-        $coach_completed = (float)($getData[8]  ?? 0);
-        $cost_completed  = (float)($getData[9]  ?? 0);
+        $priv_completed  = (float)($get('PRIVATES USED') ?? 0);
+        $grp_completed   = (float)($get('GROUPS USED')   ?? 0);
+        $party_completed = (float)($get('PARTIES USED')  ?? 0);
+        $coach_completed = (float)($get('COACHES USED')  ?? 0);
+        $cost_completed  = (float)($get('TOTAL COST OF HISTORICAL SERVICES') ?? 0);
 
-        $priv_active     = (float)($getData[10] ?? 0);
-        $grp_active      = (float)($getData[11] ?? 0);
-        $party_active    = (float)($getData[12] ?? 0);
-        $coach_active    = (float)($getData[13] ?? 0);
-        $cost_active     = (float)($getData[14] ?? 0);
-        $amount_owed_remaining = (float)($getData[15] ?? 0);
+        $priv_active     = (float)($get('PRIVATES REMAINING') ?? 0);
+        $grp_active      = (float)($get('GROUPS REMAINING')   ?? 0);
+        $party_active    = (float)($get('PARTIES REMAINING')  ?? 0);
+        $coach_active    = (float)($get('COACHES REMAINING')  ?? 0);
+        $cost_active     = (float)($get('TOTAL COST OF REMAINING SERVICES') ?? 0);
+        $amount_owed_remaining = (float)($get('AMOUNT OWED ON REMAINING SERVICES') ?? 0);
 
-        $account_balance = (float)($getData[16] ?? 0);
-
-        // No separate "amount paid ahead" column in this layout; default null.
+        $account_balance = (float)($get('$ AMOUNT PAID AHEAD OR AMOUNT BEHIND') ?? 0);
         $amount_paid_active = null;
 
-        $partner_first = isset($getData[17]) ? trim($getData[17]) : '';
-        $partner_last  = isset($getData[18]) ? trim($getData[18]) : '';
+        $partner_first = $get('PARTNER FIRST NAME') ?? '';
+        $partner_last  = $get('PARTNER LAST NAME')  ?? '';
 
-        $status = isset($getData[19]) ? trim($getData[19]) : '';
+        $status = $get('STATUS') ?? '';
 
         // =====================================================
-        // CUSTOMER: split lookup (UNIQUE_ID first, then EMAIL) — no OR scan
+        // CUSTOMER: split lookup (UNIQUE_ID first, then EMAIL)
         // =====================================================
         if ($MINDBODY_CLIENT_ID_INT > 0) {
             $r = $db->Execute("
@@ -664,7 +711,6 @@ function handleCustomerEnrollmentsUpload()
                 $PK_USER        = $r->fields['PK_USER'];
                 $PK_USER_MASTER = $r->fields['PK_USER_MASTER'];
                 $USER_ID        = $r->fields['USER_ID'];
-                // Back-fill UNIQUE_ID if empty
                 if ($MINDBODY_CLIENT_ID_INT > 0 && (empty($r->fields['UNIQUE_ID']) || $r->fields['UNIQUE_ID'] == 0)) {
                     $db->Execute("UPDATE DOA_USERS SET UNIQUE_ID = " . $MINDBODY_CLIENT_ID_INT . " WHERE PK_USER = " . intval($PK_USER));
                 }
@@ -686,10 +732,8 @@ function handleCustomerEnrollmentsUpload()
             $USER_DATA['PK_COUNTRY']        = 1;
             $USER_DATA['PK_STATES']         = $PK_STATES;
             $USER_DATA['IS_DELETED']        = 0;
-            // Default to Active (1) if empty or missing
-            $USER_DATA['ACTIVE'] = 1;
+            $USER_DATA['ACTIVE']            = 1;
 
-            // Check for 0, "Inactive", or "0"
             if ($status === '0' || strcasecmp($status, 'Inactive') == 0) {
                 $USER_DATA['ACTIVE'] = 0;
             }
@@ -741,8 +785,8 @@ function handleCustomerEnrollmentsUpload()
                 db_perform_account('DOA_CUSTOMER_DETAILS', $CUSTOMER_DATA, 'insert');
                 $PK_CUSTOMER_DETAILS = $db_account->insert_ID();
 
-                // Insert Internal Note into DOA_COMMENT if provided in CSV
-                $customer_note = isset($getData[34]) ? trim($getData[34]) : '';
+                // Internal note from the Notes column.
+                $customer_note = $get('NOTES') ?? '';
                 if ($customer_note !== '') {
                     $COMMENT_DATA = [
                         'FOR_PK_USER'  => $PK_USER,
@@ -764,125 +808,368 @@ function handleCustomerEnrollmentsUpload()
 
         $row_created_enrollment = false;
 
+        // =====================================================
         // COMPLETED ENROLLMENT
+        // =====================================================
         $TOTAL_LESSONS = $priv_completed + $grp_completed + $party_completed + $coach_completed;
         if ($TOTAL_LESSONS > 0) {
             $ENROLLMENT_DATA = [];
-            $dup_check = $db_account->Execute("SELECT PK_ENROLLMENT_MASTER 
-                                                FROM DOA_ENROLLMENT_MASTER 
-                                                WHERE PK_USER_MASTER = " . $PK_USER_MASTER . " 
-                                                AND PK_LOCATION = " . intval($PK_LOCATION) . " 
-                                                AND STATUS = 'CO' 
-                                                AND ENROLLMENT_DATE = '" . date('Y-m-d') . "' 
-                                                LIMIT 1");
-            if ($dup_check && $dup_check->RecordCount() > 0) {
-                $duplicate_rows[] = "Line $lineNumber — completed enrollment already exists for " . htmlspecialchars($email);
+            // No per-customer/per-day duplicate gate: each row creates its own enrollment.
+
+            $enrollment_data = $db_account->Execute("SELECT ENROLLMENT_ID FROM `DOA_ENROLLMENT_MASTER` 
+                                                    WHERE `PK_USER_MASTER` = " . $PK_USER_MASTER . " 
+                                                    ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
+            if ($enrollment_data && $enrollment_data->RecordCount() > 0) {
+                $last_enrollment_id = str_replace($enrollment_char, '', $enrollment_data->fields['ENROLLMENT_ID']);
+                $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . (intval($last_enrollment_id) + 1);
             } else {
-                $enrollment_data = $db_account->Execute("SELECT ENROLLMENT_ID FROM `DOA_ENROLLMENT_MASTER` 
-                                                        WHERE `PK_USER_MASTER` = " . $PK_USER_MASTER . " 
-                                                        ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
-                if ($enrollment_data && $enrollment_data->RecordCount() > 0) {
-                    $last_enrollment_id = str_replace($enrollment_char, '', $enrollment_data->fields['ENROLLMENT_ID']);
-                    $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . (intval($last_enrollment_id) + 1);
-                } else {
-                    $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . $account_data->fields['ENROLLMENT_ID_NUM'];
+                $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . $account_data->fields['ENROLLMENT_ID_NUM'];
+            }
+
+            $customer_enrollment_number = $db_account->Execute("SELECT CUSTOMER_ENROLLMENT_NUMBER FROM `DOA_ENROLLMENT_MASTER` 
+                                                                WHERE PK_USER_MASTER = " . $PK_USER_MASTER . " 
+                                                                ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
+            if ($customer_enrollment_number && $customer_enrollment_number->RecordCount() > 0) {
+                $ENROLLMENT_DATA['CUSTOMER_ENROLLMENT_NUMBER'] = $customer_enrollment_number->fields['CUSTOMER_ENROLLMENT_NUMBER'] + 1;
+            } else {
+                $ENROLLMENT_DATA['CUSTOMER_ENROLLMENT_NUMBER'] = 1;
+            }
+
+            $ENROLLMENT_DATA['PK_ENROLLMENT_TYPE'] = 35;
+
+            $TOTAL_COST        = $cost_completed;
+            $total_sessions_completed = $priv_completed + $grp_completed + $party_completed + $coach_completed;
+            $PRICE_PER_SESSION = ($total_sessions_completed > 0) ? $TOTAL_COST / $total_sessions_completed : 0;
+
+            $ENROLLMENT_DATA['ENROLLMENT_NAME']  = $get('ENROLLMENT NAME') ?? '';
+            $ENROLLMENT_DATA['PK_USER_MASTER']   = $PK_USER_MASTER;
+            $ENROLLMENT_DATA['PK_LOCATION']      = $PK_LOCATION;
+            $ENROLLMENT_DATA['CHARGE_TYPE']      = 'Session';
+            $ENROLLMENT_DATA['ENROLLMENT_BY_ID'] = $_SESSION['PK_USER'];
+            $ENROLLMENT_DATA['ACTIVE']           = 1;
+            $ENROLLMENT_DATA['STATUS']           = "CO";
+            $ENROLLMENT_DATA['ENROLLMENT_DATE']  = date("Y-m-d");
+            $ENROLLMENT_DATA['EXPIRY_DATE']      = date("Y-m-d", strtotime("+1 year"));
+            $ENROLLMENT_DATA['IS_IMPORTED']      = 1;
+            $ENROLLMENT_DATA['CREATED_BY']       = $_SESSION['PK_USER'];
+            $ENROLLMENT_DATA['CREATED_ON']       = date("Y-m-d H:i");
+            db_perform_account('DOA_ENROLLMENT_MASTER', $ENROLLMENT_DATA, 'insert');
+            $PK_ENROLLMENT_MASTER = $db_account->insert_ID();
+
+            $BILLING_DATA = [
+                'PK_ENROLLMENT_MASTER' => $PK_ENROLLMENT_MASTER,
+                'BILLING_REF'          => '',
+                'BILLING_DATE'         => date('Y-m-d'),
+                'ACTUAL_AMOUNT'        => $TOTAL_COST,
+                'DISCOUNT'             => 0,
+                'SUB_TOTAL'            => $TOTAL_COST,
+                'SALES_TAX'            => 0,
+                'DOWN_PAYMENT'         => 0,
+                'BALANCE_PAYABLE'      => 0,
+                'TOTAL_AMOUNT'         => $TOTAL_COST,
+                'PAYMENT_METHOD'       => 'One Time',
+                'PAYMENT_TERM'         => '',
+                'NUMBER_OF_PAYMENT'    => 0,
+                'FIRST_DUE_DATE'       => date('Y-m-d'),
+                'INSTALLMENT_AMOUNT'   => 0,
+            ];
+            db_perform_account('DOA_ENROLLMENT_BILLING', $BILLING_DATA, 'insert');
+            $PK_ENROLLMENT_BILLING = $db_account->insert_ID();
+
+            $grp_total_comp = ($priv_completed == 0 && $grp_completed > 0) ? $TOTAL_COST : 0;
+            $pty_total_comp = ($priv_completed == 0 && $grp_completed == 0 && $party_completed > 0) ? $TOTAL_COST : 0;
+            $cch_total_comp = ($priv_completed == 0 && $grp_completed == 0 && $party_completed == 0 && $coach_completed > 0) ? $TOTAL_COST : 0;
+
+            $services = [
+                ['col' => $priv_completed,  'code' => 'PRI',  'price' => $PRICE_PER_SESSION, 'total' => $TOTAL_COST, 'paid' => $TOTAL_COST],
+                ['col' => $grp_completed,   'code' => 'GRP',  'price' => ($grp_completed > 0 ? ($grp_total_comp / $grp_completed) : 0), 'total' => $grp_total_comp, 'paid' => $grp_total_comp],
+                ['col' => $party_completed, 'code' => 'Pty',  'price' => ($party_completed > 0 ? ($pty_total_comp / $party_completed) : 0), 'total' => $pty_total_comp, 'paid' => $pty_total_comp],
+                ['col' => $coach_completed, 'code' => 'CCH',  'price' => ($coach_completed > 0 ? ($cch_total_comp / $coach_completed) : 0), 'total' => $cch_total_comp, 'paid' => $cch_total_comp],
+            ];
+            foreach ($services as $svc) {
+                if ($svc['col'] <= 0) continue;
+                $service_details = $findServiceInLocation($db_account, $PK_LOCATION, $svc['code'], false);
+                if (!$service_details || $service_details->RecordCount() == 0) {
+                    $skipped_rows[] = "Line $lineNumber — no service with code '{$svc['code']}' in location $PK_LOCATION";
+                    continue;
                 }
 
-                $customer_enrollment_number = $db_account->Execute("SELECT CUSTOMER_ENROLLMENT_NUMBER FROM `DOA_ENROLLMENT_MASTER` 
-                                                                    WHERE PK_USER_MASTER = " . $PK_USER_MASTER . " 
-                                                                    ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
-                if ($customer_enrollment_number && $customer_enrollment_number->RecordCount() > 0) {
-                    $ENROLLMENT_DATA['CUSTOMER_ENROLLMENT_NUMBER'] = $customer_enrollment_number->fields['CUSTOMER_ENROLLMENT_NUMBER'] + 1;
-                } else {
-                    $ENROLLMENT_DATA['CUSTOMER_ENROLLMENT_NUMBER'] = 1;
-                }
-
-                $ENROLLMENT_DATA['PK_ENROLLMENT_TYPE'] = 35;
-
-                $TOTAL_COST        = $cost_completed;
-                $total_sessions_completed = $priv_completed + $grp_completed + $party_completed + $coach_completed;
-                $PRICE_PER_SESSION = ($total_sessions_completed > 0) ? $TOTAL_COST / $total_sessions_completed : 0;
-
-                $ENROLLMENT_DATA['PK_USER_MASTER']   = $PK_USER_MASTER;
-                $ENROLLMENT_DATA['PK_LOCATION']      = $PK_LOCATION;
-                $ENROLLMENT_DATA['CHARGE_TYPE']      = 'Session';
-                $ENROLLMENT_DATA['ENROLLMENT_BY_ID'] = $_SESSION['PK_USER'];
-                $ENROLLMENT_DATA['ACTIVE']           = 1;
-                $ENROLLMENT_DATA['STATUS']           = "CO";
-                $ENROLLMENT_DATA['ENROLLMENT_DATE']  = date("Y-m-d");
-                $ENROLLMENT_DATA['EXPIRY_DATE']      = date("Y-m-d", strtotime("+1 year"));
-                $ENROLLMENT_DATA['IS_IMPORTED']      = 1;
-                $ENROLLMENT_DATA['CREATED_BY']       = $_SESSION['PK_USER'];
-                $ENROLLMENT_DATA['CREATED_ON']       = date("Y-m-d H:i");
-                db_perform_account('DOA_ENROLLMENT_MASTER', $ENROLLMENT_DATA, 'insert');
-                $PK_ENROLLMENT_MASTER = $db_account->insert_ID();
-
-                $BILLING_DATA = [
+                $SERVICE_DATA = [
                     'PK_ENROLLMENT_MASTER' => $PK_ENROLLMENT_MASTER,
-                    'BILLING_REF'          => '',
-                    'BILLING_DATE'         => date('Y-m-d'),
-                    'ACTUAL_AMOUNT'        => $TOTAL_COST,
+                    'PK_SERVICE_MASTER'    => $service_details->fields['PK_SERVICE_MASTER'],
+                    'PK_SERVICE_CODE'      => $service_details->fields['PK_SERVICE_CODE'],
+                    'SERVICE_DETAILS'      => $service_details->fields['SERVICE_NAME'],
+                    'NUMBER_OF_SESSION'    => $svc['col'],
+                    'PRICE_PER_SESSION'    => $svc['price'],
+                    'TOTAL'                => $svc['total'],
+                    'TOTAL_AMOUNT_PAID'    => $svc['paid'],
                     'DISCOUNT'             => 0,
-                    'SUB_TOTAL'            => $TOTAL_COST, // Added: Required NOT NULL column
-                    'SALES_TAX'            => 0,           // Added: Force Tax to 0
-                    'DOWN_PAYMENT'         => 0,
-                    'BALANCE_PAYABLE'      => 0,
-                    'TOTAL_AMOUNT'         => $TOTAL_COST,
-                    'PAYMENT_METHOD'       => 'One Time',
-                    'PAYMENT_TERM'         => '',
-                    'NUMBER_OF_PAYMENT'    => 0,
-                    'FIRST_DUE_DATE'       => date('Y-m-d'),
-                    'INSTALLMENT_AMOUNT'   => 0,
+                    'FINAL_AMOUNT'         => $svc['total'],
+                    'STATUS'               => 'CO',
                 ];
-                db_perform_account('DOA_ENROLLMENT_BILLING', $BILLING_DATA, 'insert');
-                $PK_ENROLLMENT_BILLING = $db_account->insert_ID();
+                db_perform_account('DOA_ENROLLMENT_SERVICE', $SERVICE_DATA, 'insert');
+            }
 
-                // Determine where to place the total cost if there are no private lessons
-                $grp_total_comp = ($priv_completed == 0 && $grp_completed > 0) ? $TOTAL_COST : 0;
-                $pty_total_comp = ($priv_completed == 0 && $grp_completed == 0 && $party_completed > 0) ? $TOTAL_COST : 0;
-                $cch_total_comp = ($priv_completed == 0 && $grp_completed == 0 && $party_completed == 0 && $coach_completed > 0) ? $TOTAL_COST : 0;
+            $BILLING_LEDGER_DATA = [
+                'PK_ENROLLMENT_MASTER'     => $PK_ENROLLMENT_MASTER,
+                'PK_ENROLLMENT_BILLING '   => $PK_ENROLLMENT_BILLING,
+                'TRANSACTION_TYPE'         => 'Billing',
+                'ENROLLMENT_LEDGER_PARENT' => 0,
+                'DUE_DATE'                 => date('Y-m-d'),
+                'BILLED_AMOUNT'            => $TOTAL_COST,
+                'PAID_AMOUNT'              => $TOTAL_COST,
+                'BALANCE'                  => $TOTAL_COST,
+                'IS_PAID'                  => 1,
+                'STATUS'                   => 'CO',
+                'IS_DOWN_PAYMENT'          => 0,
+            ];
+            db_perform_account('DOA_ENROLLMENT_LEDGER', $BILLING_LEDGER_DATA, 'insert');
+            $PK_ENROLLMENT_LEDGER = $db_account->insert_ID();
 
-                $services = [
-                    ['col' => $priv_completed,  'code' => 'PRI',  'price' => $PRICE_PER_SESSION, 'total' => $TOTAL_COST, 'paid' => $TOTAL_COST],
-                    ['col' => $grp_completed,   'code' => 'GRP',  'price' => ($grp_completed > 0 ? ($grp_total_comp / $grp_completed) : 0), 'total' => $grp_total_comp, 'paid' => $grp_total_comp],
-                    ['col' => $party_completed, 'code' => 'Pty',  'price' => ($party_completed > 0 ? ($pty_total_comp / $party_completed) : 0), 'total' => $pty_total_comp, 'paid' => $pty_total_comp],
-                    ['col' => $coach_completed, 'code' => 'CCH',  'price' => ($coach_completed > 0 ? ($cch_total_comp / $coach_completed) : 0), 'total' => $cch_total_comp, 'paid' => $cch_total_comp],
-                ];
-                foreach ($services as $svc) {
-                    if ($svc['col'] <= 0) continue;
-                    $service_details = $findServiceInLocation($db_account, $PK_LOCATION, $svc['code'], false);
-                    if (!$service_details || $service_details->RecordCount() == 0) {
-                        $skipped_rows[] = "Line $lineNumber — no service with code '{$svc['code']}' in location $PK_LOCATION";
-                        continue;
-                    }
+            $ENROLLMENT_PAYMENT_DATA = [
+                'PK_ENROLLMENT_MASTER'  => $PK_ENROLLMENT_MASTER,
+                'PK_ENROLLMENT_BILLING' => $PK_ENROLLMENT_BILLING,
+                'PK_PAYMENT_TYPE'       => 12,
+                'PK_ENROLLMENT_LEDGER'  => $PK_ENROLLMENT_LEDGER,
+                'TYPE'                  => 'Payment',
+                'AMOUNT'                => $TOTAL_COST,
+                'NOTE'                  => '',
+                'PAYMENT_DATE'          => date('Y-m-d'),
+                'PAYMENT_INFO'          => '',
+                'PAYMENT_STATUS'        => 'Success',
+                'IS_IMPORTED'           => 1,
+            ];
+            db_perform_account('DOA_ENROLLMENT_PAYMENT', $ENROLLMENT_PAYMENT_DATA, 'insert');
 
-                    $SERVICE_DATA = [
-                        'PK_ENROLLMENT_MASTER' => $PK_ENROLLMENT_MASTER,
-                        'PK_SERVICE_MASTER'    => $service_details->fields['PK_SERVICE_MASTER'],
-                        'PK_SERVICE_CODE'      => $service_details->fields['PK_SERVICE_CODE'],
-                        'SERVICE_DETAILS'      => $service_details->fields['SERVICE_NAME'],
-                        'NUMBER_OF_SESSION'    => $svc['col'],
-                        'PRICE_PER_SESSION'    => $svc['price'],
-                        'TOTAL'                => $svc['total'],
-                        'TOTAL_AMOUNT_PAID'    => $svc['paid'],
-                        'DISCOUNT'             => 0,
-                        'FINAL_AMOUNT'         => $svc['total'],
-                        'STATUS'               => 'CO',
-                    ];
-                    db_perform_account('DOA_ENROLLMENT_SERVICE', $SERVICE_DATA, 'insert');
+            $row_created_enrollment = true;
+            $rows_created++;
+        }
+
+        // =====================================================
+        // ACTIVE ENROLLMENT
+        // =====================================================
+        $TOTAL_LESSONS = $priv_active + $grp_active + $party_active + $coach_active;
+        if ($TOTAL_LESSONS > 0) {
+            $ENROLLMENT_DATA = [];
+            // No per-customer/per-day duplicate gate: each row creates its own enrollment.
+
+            $enrollment_data = $db_account->Execute("SELECT ENROLLMENT_ID FROM `DOA_ENROLLMENT_MASTER` 
+                                                    WHERE `PK_USER_MASTER` = " . $PK_USER_MASTER . " 
+                                                    ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
+            if ($enrollment_data && $enrollment_data->RecordCount() > 0) {
+                $last_enrollment_id = str_replace($enrollment_char, '', $enrollment_data->fields['ENROLLMENT_ID']);
+                $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . (intval($last_enrollment_id) + 1);
+            } else {
+                $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . $account_data->fields['ENROLLMENT_ID_NUM'];
+            }
+
+            $customer_enrollment_number = $db_account->Execute("SELECT CUSTOMER_ENROLLMENT_NUMBER FROM `DOA_ENROLLMENT_MASTER` 
+                                                                WHERE PK_USER_MASTER = " . $PK_USER_MASTER . " 
+                                                                ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
+            if ($customer_enrollment_number && $customer_enrollment_number->RecordCount() > 0) {
+                $ENROLLMENT_DATA['CUSTOMER_ENROLLMENT_NUMBER'] = $customer_enrollment_number->fields['CUSTOMER_ENROLLMENT_NUMBER'] + 1;
+            } else {
+                $ENROLLMENT_DATA['CUSTOMER_ENROLLMENT_NUMBER'] = 1;
+            }
+
+            $ENROLLMENT_DATA['PK_ENROLLMENT_TYPE'] = 35;
+
+            // Read the remaining-value columns by header name.
+            $rv_priv = $get('REMAINING VALUE - PRIVATES');
+            $rv_grp  = $get('REMAINING VALUE - GROUPS');
+            $rv_pty  = $get('REMAINING VALUE - PARTIES');
+            $rv_cch  = $get('REMAINING VALUE - COACHING');
+
+            $val_priv = ($rv_priv !== null && $rv_priv !== '') ? (float)$rv_priv : null;
+            $val_grp  = ($rv_grp  !== null && $rv_grp  !== '') ? (float)$rv_grp  : null;
+            $val_pty  = ($rv_pty  !== null && $rv_pty  !== '') ? (float)$rv_pty  : null;
+            $val_cch  = ($rv_cch  !== null && $rv_cch  !== '') ? (float)$rv_cch  : null;
+
+            $has_new_value_columns = ($val_priv !== null || $val_grp !== null || $val_pty !== null || $val_cch !== null);
+
+            $TOTAL_COST = 0;
+            $priv_price = 0;
+            $grp_price = 0;
+            $pty_price = 0;
+            $cch_price = 0;
+            $priv_total = 0;
+            $grp_total = 0;
+            $pty_total = 0;
+            $cch_total = 0;
+
+            if ($has_new_value_columns) {
+                $val_priv = $val_priv ?? 0;
+                $val_grp  = $val_grp ?? 0;
+                $val_pty  = $val_pty ?? 0;
+                $val_cch  = $val_cch ?? 0;
+
+                $TOTAL_COST = $val_priv + $val_grp + $val_pty + $val_cch;
+
+                if ($TOTAL_COST == 0 && $cost_active > 0) {
+                    $TOTAL_COST = $cost_active;
+                    $val_priv = $cost_active;
                 }
 
+                $priv_total = $val_priv;
+                $grp_total  = $val_grp;
+                $pty_total  = $val_pty;
+                $cch_total  = $val_cch;
+
+                $priv_price = ($priv_active > 0) ? ($priv_total / $priv_active) : 0;
+                $grp_price  = ($grp_active > 0) ? ($grp_total / $grp_active) : 0;
+                $pty_price  = ($party_active > 0) ? ($pty_total / $party_active) : 0;
+                $cch_price  = ($coach_active > 0) ? ($cch_total / $coach_active) : 0;
+            } else {
+                $TOTAL_COST = $cost_active;
+                $total_sessions = $priv_active + $grp_active + $party_active + $coach_active;
+                $PRICE_PER_SESSION = ($total_sessions > 0) ? $TOTAL_COST / $total_sessions : 0;
+
+                if ($priv_active > 0) {
+                    $priv_total = $TOTAL_COST;
+                    $priv_price = $PRICE_PER_SESSION;
+                } elseif ($grp_active > 0) {
+                    $grp_total = $TOTAL_COST;
+                    $grp_price = $PRICE_PER_SESSION;
+                } elseif ($party_active > 0) {
+                    $pty_total = $TOTAL_COST;
+                    $pty_price = $PRICE_PER_SESSION;
+                } elseif ($coach_active > 0) {
+                    $cch_total = $TOTAL_COST;
+                    $cch_price = $PRICE_PER_SESSION;
+                }
+            }
+
+            $amount_owed_for_misc = 0;
+
+            if ($amount_paid_active === null) {
+                if ($amount_owed_remaining > 0) {
+                    if ($amount_owed_remaining > $TOTAL_COST) {
+                        $prepaid_lessons_value = 0;
+                        $amount_owed_for_misc = $amount_owed_remaining - $TOTAL_COST;
+                    } else {
+                        $prepaid_lessons_value = $TOTAL_COST - $amount_owed_remaining;
+                        $amount_owed_for_misc = 0;
+                    }
+                } else {
+                    $prepaid_lessons_value = $TOTAL_COST;
+                    $amount_owed_for_misc = 0;
+                }
+            } else {
+                $prepaid_lessons_value = $amount_paid_active;
+                $amount_owed_for_misc = 0;
+            }
+
+            if ($prepaid_lessons_value > $TOTAL_COST) {
+                $prepaid_lessons_value = $TOTAL_COST;
+            }
+
+            $TOTAL_PAID      = $prepaid_lessons_value;
+            $TOTAL_REMAINING = max(0, $TOTAL_COST - $prepaid_lessons_value);
+
+            $priv_paid = 0;
+            $grp_paid = 0;
+            $pty_paid = 0;
+            $cch_paid = 0;
+
+            if ($TOTAL_COST > 0) {
+                $priv_paid = ($priv_total / $TOTAL_COST) * $TOTAL_PAID;
+                $grp_paid  = ($grp_total / $TOTAL_COST) * $TOTAL_PAID;
+                $pty_paid  = ($pty_total / $TOTAL_COST) * $TOTAL_PAID;
+                $cch_paid  = ($cch_total / $TOTAL_COST) * $TOTAL_PAID;
+            }
+
+            $raw_expiry = $get('PACKAGE EXPIRY DATE') ?? '';
+            $package_expiry_date = '';
+
+            if ($raw_expiry !== '') {
+                $ts = strtotime($raw_expiry);
+                if ($ts !== false) {
+                    $package_expiry_date = date('Y-m-d', $ts);
+                }
+            }
+
+            if ($package_expiry_date === '') {
+                $package_expiry_date = date("Y-m-d", strtotime("+1 month"));
+            }
+
+            $ENROLLMENT_DATA['ENROLLMENT_NAME']  = $get('ENROLLMENT NAME') ?? '';
+            $ENROLLMENT_DATA['PK_USER_MASTER']   = $PK_USER_MASTER;
+            $ENROLLMENT_DATA['PK_LOCATION']      = $PK_LOCATION;
+            $ENROLLMENT_DATA['CHARGE_TYPE']      = 'Session';
+            $ENROLLMENT_DATA['ENROLLMENT_BY_ID'] = $_SESSION['PK_USER'];
+            $ENROLLMENT_DATA['ACTIVE']           = 1;
+            $ENROLLMENT_DATA['STATUS']           = "A";
+            $ENROLLMENT_DATA['ENROLLMENT_DATE']  = date("Y-m-d");
+            $ENROLLMENT_DATA['EXPIRY_DATE']      = $package_expiry_date;
+            $ENROLLMENT_DATA['IS_IMPORTED']      = 1;
+            $ENROLLMENT_DATA['CREATED_BY']       = $_SESSION['PK_USER'];
+            $ENROLLMENT_DATA['CREATED_ON']       = date("Y-m-d H:i");
+            db_perform_account('DOA_ENROLLMENT_MASTER', $ENROLLMENT_DATA, 'insert');
+            $PK_ENROLLMENT_MASTER = $db_account->insert_ID();
+
+            $BILLING_DATA = [
+                'PK_ENROLLMENT_MASTER' => $PK_ENROLLMENT_MASTER,
+                'BILLING_REF'          => '',
+                'BILLING_DATE'         => date('Y-m-d'),
+                'ACTUAL_AMOUNT'        => $TOTAL_COST,
+                'DISCOUNT'             => 0,
+                'SUB_TOTAL'            => $TOTAL_COST,
+                'SALES_TAX'            => 0,
+                'DOWN_PAYMENT'         => 0,
+                'BALANCE_PAYABLE'      => $TOTAL_REMAINING,
+                'TOTAL_AMOUNT'         => $TOTAL_COST,
+                'PAYMENT_METHOD'       => 'One Time',
+                'PAYMENT_TERM'         => '',
+                'NUMBER_OF_PAYMENT'    => 0,
+                'FIRST_DUE_DATE'       => date('Y-m-d'),
+                'INSTALLMENT_AMOUNT'   => 0,
+            ];
+            db_perform_account('DOA_ENROLLMENT_BILLING', $BILLING_DATA, 'insert');
+            $PK_ENROLLMENT_BILLING = $db_account->insert_ID();
+
+            $services = [
+                ['col' => (float)$priv_active,  'code' => 'PRI',  'price' => (float)$priv_price, 'total' => (float)$priv_total, 'paid' => (float)$priv_paid],
+                ['col' => (float)$grp_active,   'code' => 'GRP',  'price' => (float)$grp_price,  'total' => (float)$grp_total,  'paid' => (float)$grp_paid],
+                ['col' => (float)$party_active, 'code' => 'Pty',  'price' => (float)$pty_price,  'total' => (float)$pty_total,  'paid' => (float)$pty_paid],
+                ['col' => (float)$coach_active, 'code' => 'CCH',  'price' => (float)$cch_price,  'total' => (float)$cch_total,  'paid' => (float)$cch_paid],
+            ];
+
+            foreach ($services as $svc) {
+                if ($svc['col'] <= 0) continue;
+                $service_details = $findServiceInLocation($db_account, $PK_LOCATION, $svc['code'], false);
+                if (!$service_details || $service_details->RecordCount() == 0) {
+                    $skipped_rows[] = "Line $lineNumber — no service with code '{$svc['code']}' in location $PK_LOCATION";
+                    continue;
+                }
+
+                $SERVICE_DATA = [
+                    'PK_ENROLLMENT_MASTER' => $PK_ENROLLMENT_MASTER,
+                    'PK_SERVICE_MASTER'    => $service_details->fields['PK_SERVICE_MASTER'],
+                    'PK_SERVICE_CODE'      => $service_details->fields['PK_SERVICE_CODE'],
+                    'SERVICE_DETAILS'      => $service_details->fields['SERVICE_NAME'],
+                    'NUMBER_OF_SESSION'    => (float)$svc['col'],
+                    'PRICE_PER_SESSION'    => (float)$svc['price'],
+                    'TOTAL'                => (float)$svc['total'],
+                    'TOTAL_AMOUNT_PAID'    => (float)$svc['paid'],
+                    'DISCOUNT'             => 0,
+                    'FINAL_AMOUNT'         => (float)$svc['total'],
+                    'STATUS'               => 'A',
+                ];
+                db_perform_account('DOA_ENROLLMENT_SERVICE', $SERVICE_DATA, 'insert');
+            }
+
+            if ($prepaid_lessons_value > 0) {
                 $BILLING_LEDGER_DATA = [
                     'PK_ENROLLMENT_MASTER'     => $PK_ENROLLMENT_MASTER,
                     'PK_ENROLLMENT_BILLING '   => $PK_ENROLLMENT_BILLING,
                     'TRANSACTION_TYPE'         => 'Billing',
                     'ENROLLMENT_LEDGER_PARENT' => 0,
                     'DUE_DATE'                 => date('Y-m-d'),
-                    'BILLED_AMOUNT'            => $TOTAL_COST,
-                    'PAID_AMOUNT'              => $TOTAL_COST,
-                    'BALANCE'                  => $TOTAL_COST,
+                    'BILLED_AMOUNT'            => $prepaid_lessons_value,
+                    'PAID_AMOUNT'              => $prepaid_lessons_value,
+                    'BALANCE'                  => 0,
                     'IS_PAID'                  => 1,
-                    'STATUS'                   => 'CO',
+                    'STATUS'                   => 'A',
                     'IS_DOWN_PAYMENT'          => 0,
                 ];
                 db_perform_account('DOA_ENROLLMENT_LEDGER', $BILLING_LEDGER_DATA, 'insert');
@@ -894,318 +1181,42 @@ function handleCustomerEnrollmentsUpload()
                     'PK_PAYMENT_TYPE'       => 12,
                     'PK_ENROLLMENT_LEDGER'  => $PK_ENROLLMENT_LEDGER,
                     'TYPE'                  => 'Payment',
-                    'AMOUNT'                => $TOTAL_COST,
-                    'NOTE'                  => '',
+                    'AMOUNT'                => $prepaid_lessons_value,
+                    'NOTE'                  => 'Prepaid lessons imported',
                     'PAYMENT_DATE'          => date('Y-m-d'),
                     'PAYMENT_INFO'          => '',
                     'PAYMENT_STATUS'        => 'Success',
-                    'IS_IMPORTED'           => 1, // ADDED FLAG
+                    'IS_IMPORTED'           => 1,
                 ];
                 db_perform_account('DOA_ENROLLMENT_PAYMENT', $ENROLLMENT_PAYMENT_DATA, 'insert');
-
-                $row_created_enrollment = true;
-                $rows_created++;
             }
-        }
 
-        // ACTIVE ENROLLMENT
-        $TOTAL_LESSONS = $priv_active + $grp_active + $party_active + $coach_active;
-        if ($TOTAL_LESSONS > 0) {
-            $ENROLLMENT_DATA = [];
-            $dup_check = $db_account->Execute("SELECT PK_ENROLLMENT_MASTER 
-                                                FROM DOA_ENROLLMENT_MASTER 
-                                                WHERE PK_USER_MASTER = " . $PK_USER_MASTER . " 
-                                                AND PK_LOCATION = " . intval($PK_LOCATION) . " 
-                                                AND STATUS = 'A' 
-                                                AND ENROLLMENT_DATE = '" . date('Y-m-d') . "' 
-                                                LIMIT 1");
-            if ($dup_check && $dup_check->RecordCount() > 0) {
-                $duplicate_rows[] = "Line $lineNumber — active enrollment already exists for " . htmlspecialchars($email);
-            } else {
-                $enrollment_data = $db_account->Execute("SELECT ENROLLMENT_ID FROM `DOA_ENROLLMENT_MASTER` 
-                                                        WHERE `PK_USER_MASTER` = " . $PK_USER_MASTER . " 
-                                                        ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
-                if ($enrollment_data && $enrollment_data->RecordCount() > 0) {
-                    $last_enrollment_id = str_replace($enrollment_char, '', $enrollment_data->fields['ENROLLMENT_ID']);
-                    $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . (intval($last_enrollment_id) + 1);
-                } else {
-                    $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . $account_data->fields['ENROLLMENT_ID_NUM'];
-                }
-
-                $customer_enrollment_number = $db_account->Execute("SELECT CUSTOMER_ENROLLMENT_NUMBER FROM `DOA_ENROLLMENT_MASTER` 
-                                                                    WHERE PK_USER_MASTER = " . $PK_USER_MASTER . " 
-                                                                    ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
-                if ($customer_enrollment_number && $customer_enrollment_number->RecordCount() > 0) {
-                    $ENROLLMENT_DATA['CUSTOMER_ENROLLMENT_NUMBER'] = $customer_enrollment_number->fields['CUSTOMER_ENROLLMENT_NUMBER'] + 1;
-                } else {
-                    $ENROLLMENT_DATA['CUSTOMER_ENROLLMENT_NUMBER'] = 1;
-                }
-
-                $ENROLLMENT_DATA['PK_ENROLLMENT_TYPE'] = 35;
-
-                // Read the new value columns (indices 20, 21, 22, 23)
-                $val_priv = isset($getData[20]) && trim($getData[20]) !== '' ? (float)$getData[20] : null;
-                $val_grp  = isset($getData[21]) && trim($getData[21]) !== '' ? (float)$getData[21] : null;
-                $val_pty  = isset($getData[22]) && trim($getData[22]) !== '' ? (float)$getData[22] : null;
-                $val_cch  = isset($getData[23]) && trim($getData[23]) !== '' ? (float)$getData[23] : null;
-
-                $has_new_value_columns = ($val_priv !== null || $val_grp !== null || $val_pty !== null || $val_cch !== null);
-
-                $TOTAL_COST = 0;
-                $priv_price = 0;
-                $grp_price = 0;
-                $pty_price = 0;
-                $cch_price = 0;
-                $priv_total = 0;
-                $grp_total = 0;
-                $pty_total = 0;
-                $cch_total = 0;
-
-                if ($has_new_value_columns) {
-                    // NEW LOGIC: Use the specific values from the CSV
-                    $val_priv = $val_priv ?? 0;
-                    $val_grp  = $val_grp ?? 0;
-                    $val_pty  = $val_pty ?? 0;
-                    $val_cch  = $val_cch ?? 0;
-
-                    $TOTAL_COST = $val_priv + $val_grp + $val_pty + $val_cch;
-
-                    // If the sum of new columns is 0, but there was a total cost, fallback to total cost
-                    if ($TOTAL_COST == 0 && $cost_active > 0) {
-                        $TOTAL_COST = $cost_active;
-                        $val_priv = $cost_active;
-                    }
-
-                    $priv_total = $val_priv;
-                    $grp_total  = $val_grp;
-                    $pty_total  = $val_pty;
-                    $cch_total  = $val_cch;
-
-                    $priv_price = ($priv_active > 0) ? ($priv_total / $priv_active) : 0;
-                    $grp_price  = ($grp_active > 0) ? ($grp_total / $grp_active) : 0;
-                    $pty_price  = ($party_active > 0) ? ($pty_total / $party_active) : 0;
-                    $cch_price  = ($coach_active > 0) ? ($cch_total / $coach_active) : 0;
-                } else {
-                    // OLD LOGIC (Backward Compatibility)
-                    $TOTAL_COST = $cost_active;
-                    $total_sessions = $priv_active + $grp_active + $party_active + $coach_active;
-                    $PRICE_PER_SESSION = ($total_sessions > 0) ? $TOTAL_COST / $total_sessions : 0;
-
-                    // Assign the total to whichever service actually has remaining sessions,
-                    // preferring PRI only if it is non-zero.
-                    if ($priv_active > 0) {
-                        $priv_total = $TOTAL_COST;
-                        $priv_price = $PRICE_PER_SESSION;
-                    } elseif ($grp_active > 0) {
-                        $grp_total = $TOTAL_COST;
-                        $grp_price = $PRICE_PER_SESSION;
-                    } elseif ($party_active > 0) {
-                        $pty_total = $TOTAL_COST;
-                        $pty_price = $PRICE_PER_SESSION;
-                    } elseif ($coach_active > 0) {
-                        $cch_total = $TOTAL_COST;
-                        $cch_price = $PRICE_PER_SESSION;
-                    }
-                }
-
-                // Initialize variables to track the extra debt
-                $amount_owed_for_misc = 0;
-
-                if ($amount_paid_active === null) {
-                    if ($amount_owed_remaining > 0) {
-                        if ($amount_owed_remaining > $TOTAL_COST) {
-                            $prepaid_lessons_value = 0;
-                            $amount_owed_for_misc = $amount_owed_remaining - $TOTAL_COST;
-                        } else {
-                            $prepaid_lessons_value = $TOTAL_COST - $amount_owed_remaining;
-                            $amount_owed_for_misc = 0;
-                        }
-                    } else {
-                        $prepaid_lessons_value = $TOTAL_COST;
-                        $amount_owed_for_misc = 0;
-                    }
-                } else {
-                    $prepaid_lessons_value = $amount_paid_active;
-                    $amount_owed_for_misc = 0;
-                }
-
-                if ($prepaid_lessons_value > $TOTAL_COST) {
-                    $prepaid_lessons_value = $TOTAL_COST;
-                }
-
-                $TOTAL_PAID      = $prepaid_lessons_value;
-                $TOTAL_REMAINING = max(0, $TOTAL_COST - $prepaid_lessons_value);
-
-                // Distribute the paid amount proportionally across the service lines
-                $priv_paid = 0;
-                $grp_paid = 0;
-                $pty_paid = 0;
-                $cch_paid = 0;
-
-                if ($TOTAL_COST > 0) {
-                    $priv_paid = ($priv_total / $TOTAL_COST) * $TOTAL_PAID;
-                    $grp_paid  = ($grp_total / $TOTAL_COST) * $TOTAL_PAID;
-                    $pty_paid  = ($pty_total / $TOTAL_COST) * $TOTAL_PAID;
-                    $cch_paid  = ($cch_total / $TOTAL_COST) * $TOTAL_PAID;
-                }
-
-                // Read package expiry date (index 28)
-                $raw_expiry = isset($getData[28]) ? trim($getData[28]) : '';
-                $package_expiry_date = '';
-
-                if ($raw_expiry !== '') {
-                    // Try to parse the date (supports Y-m-d, d-m-Y, etc.)
-                    $ts = strtotime($raw_expiry);
-                    if ($ts !== false) {
-                        $package_expiry_date = date('Y-m-d', $ts);
-                    }
-                }
-
-                // Fallback to old behavior (+1 month) if empty or invalid
-                if ($package_expiry_date === '') {
-                    $package_expiry_date = date("Y-m-d", strtotime("+1 month"));
-                }
-
-                $ENROLLMENT_DATA['ENROLLMENT_NAME']      = $getData[37] ?? '';
-                $ENROLLMENT_DATA['PK_USER_MASTER']   = $PK_USER_MASTER;
-                $ENROLLMENT_DATA['PK_LOCATION']      = $PK_LOCATION;
-                $ENROLLMENT_DATA['CHARGE_TYPE']      = 'Session';
-                $ENROLLMENT_DATA['ENROLLMENT_BY_ID'] = $_SESSION['PK_USER'];
-                $ENROLLMENT_DATA['ACTIVE']           = 1;
-                $ENROLLMENT_DATA['STATUS']           = "A";
-                $ENROLLMENT_DATA['ENROLLMENT_DATE']  = date("Y-m-d");
-                $ENROLLMENT_DATA['EXPIRY_DATE']      = $package_expiry_date; // <-- Now using the CSV date
-                $ENROLLMENT_DATA['IS_IMPORTED']      = 1;
-                $ENROLLMENT_DATA['CREATED_BY']       = $_SESSION['PK_USER'];
-                $ENROLLMENT_DATA['CREATED_ON']       = date("Y-m-d H:i");
-                db_perform_account('DOA_ENROLLMENT_MASTER', $ENROLLMENT_DATA, 'insert');
-                $PK_ENROLLMENT_MASTER = $db_account->insert_ID();
-
-                $BILLING_DATA = [
-                    'PK_ENROLLMENT_MASTER' => $PK_ENROLLMENT_MASTER,
-                    'BILLING_REF'          => '',
-                    'BILLING_DATE'         => date('Y-m-d'),
-                    'ACTUAL_AMOUNT'        => $TOTAL_COST,
-                    'DISCOUNT'             => 0,
-                    'SUB_TOTAL'            => $TOTAL_COST, // Added: Required NOT NULL column
-                    'SALES_TAX'            => 0,           // Added: Force Tax to 0
-                    'DOWN_PAYMENT'         => 0,
-                    'BALANCE_PAYABLE'      => $TOTAL_REMAINING,
-                    'TOTAL_AMOUNT'         => $TOTAL_COST,
-                    'PAYMENT_METHOD'       => 'One Time',
-                    'PAYMENT_TERM'         => '',
-                    'NUMBER_OF_PAYMENT'    => 0,
-                    'FIRST_DUE_DATE'       => date('Y-m-d'),
-                    'INSTALLMENT_AMOUNT'   => 0,
+            if ($TOTAL_REMAINING > 0) {
+                $BILLING_LEDGER_DATA2 = [
+                    'PK_ENROLLMENT_MASTER'     => $PK_ENROLLMENT_MASTER,
+                    'PK_ENROLLMENT_BILLING '   => $PK_ENROLLMENT_BILLING,
+                    'TRANSACTION_TYPE'         => 'Billing',
+                    'ENROLLMENT_LEDGER_PARENT' => 0,
+                    'DUE_DATE'                 => date('Y-m-d'),
+                    'BILLED_AMOUNT'            => $TOTAL_REMAINING,
+                    'PAID_AMOUNT'              => 0,
+                    'BALANCE'                  => $TOTAL_REMAINING,
+                    'IS_PAID'                  => 0,
+                    'STATUS'                   => 'A',
+                    'IS_DOWN_PAYMENT'          => 0,
                 ];
-                db_perform_account('DOA_ENROLLMENT_BILLING', $BILLING_DATA, 'insert');
-                $PK_ENROLLMENT_BILLING = $db_account->insert_ID();
-
-                $services = [
-                    ['col' => (float)$priv_active,  'code' => 'PRI',  'price' => (float)$priv_price, 'total' => (float)$priv_total, 'paid' => (float)$priv_paid],
-                    ['col' => (float)$grp_active,   'code' => 'GRP',  'price' => (float)$grp_price,  'total' => (float)$grp_total,  'paid' => (float)$grp_paid],
-                    ['col' => (float)$party_active, 'code' => 'Pty',  'price' => (float)$pty_price,  'total' => (float)$pty_total,  'paid' => (float)$pty_paid],
-                    ['col' => (float)$coach_active, 'code' => 'CCH',  'price' => (float)$cch_price,  'total' => (float)$cch_total,  'paid' => (float)$cch_paid],
-                ];
-
-                foreach ($services as $svc) {
-                    if ($svc['col'] <= 0) continue;
-                    $service_details = $findServiceInLocation($db_account, $PK_LOCATION, $svc['code'], false);
-                    if (!$service_details || $service_details->RecordCount() == 0) {
-                        $skipped_rows[] = "Line $lineNumber — no service with code '{$svc['code']}' in location $PK_LOCATION";
-                        continue;
-                    }
-
-                    $SERVICE_DATA = [
-                        'PK_ENROLLMENT_MASTER' => $PK_ENROLLMENT_MASTER,
-                        'PK_SERVICE_MASTER'    => $service_details->fields['PK_SERVICE_MASTER'],
-                        'PK_SERVICE_CODE'      => $service_details->fields['PK_SERVICE_CODE'],
-                        'SERVICE_DETAILS'      => $service_details->fields['SERVICE_NAME'],
-                        'NUMBER_OF_SESSION'    => (float)$svc['col'], // Force Float
-                        'PRICE_PER_SESSION'    => (float)$svc['price'], // Force Float
-                        'TOTAL'                => (float)$svc['total'], // Force Float
-                        'TOTAL_AMOUNT_PAID'    => (float)$svc['paid'], // Force Float
-                        'DISCOUNT'             => 0,
-                        'FINAL_AMOUNT'         => (float)$svc['total'],
-                        'STATUS'               => 'A',
-                    ];
-                    db_perform_account('DOA_ENROLLMENT_SERVICE', $SERVICE_DATA, 'insert');
-                }
-
-                if ($prepaid_lessons_value > 0) {
-                    $BILLING_LEDGER_DATA = [
-                        'PK_ENROLLMENT_MASTER'     => $PK_ENROLLMENT_MASTER,
-                        'PK_ENROLLMENT_BILLING '   => $PK_ENROLLMENT_BILLING,
-                        'TRANSACTION_TYPE'         => 'Billing',
-                        'ENROLLMENT_LEDGER_PARENT' => 0,
-                        'DUE_DATE'                 => date('Y-m-d'),
-                        'BILLED_AMOUNT'            => $prepaid_lessons_value,
-                        'PAID_AMOUNT'              => $prepaid_lessons_value,
-                        'BALANCE'                  => 0,
-                        'IS_PAID'                  => 1,
-                        'STATUS'                   => 'A',
-                        'IS_DOWN_PAYMENT'          => 0,
-                    ];
-                    db_perform_account('DOA_ENROLLMENT_LEDGER', $BILLING_LEDGER_DATA, 'insert');
-                    $PK_ENROLLMENT_LEDGER = $db_account->insert_ID();
-
-                    $ENROLLMENT_PAYMENT_DATA = [
-                        'PK_ENROLLMENT_MASTER'  => $PK_ENROLLMENT_MASTER,
-                        'PK_ENROLLMENT_BILLING' => $PK_ENROLLMENT_BILLING,
-                        'PK_PAYMENT_TYPE'       => 12,
-                        'PK_ENROLLMENT_LEDGER'  => $PK_ENROLLMENT_LEDGER,
-                        'TYPE'                  => 'Payment',
-                        'AMOUNT'                => $prepaid_lessons_value,
-                        'NOTE'                  => 'Prepaid lessons imported',
-                        'PAYMENT_DATE'          => date('Y-m-d'),
-                        'PAYMENT_INFO'          => '',
-                        'PAYMENT_STATUS'        => 'Success',
-                        'IS_IMPORTED'           => 1, // ADDED FLAG
-                    ];
-                    db_perform_account('DOA_ENROLLMENT_PAYMENT', $ENROLLMENT_PAYMENT_DATA, 'insert');
-                }
-
-                if ($TOTAL_REMAINING > 0) {
-                    $BILLING_LEDGER_DATA2 = [
-                        'PK_ENROLLMENT_MASTER'     => $PK_ENROLLMENT_MASTER,
-                        'PK_ENROLLMENT_BILLING '   => $PK_ENROLLMENT_BILLING,
-                        'TRANSACTION_TYPE'         => 'Billing',
-                        'ENROLLMENT_LEDGER_PARENT' => 0,
-                        'DUE_DATE'                 => date('Y-m-d'),
-                        'BILLED_AMOUNT'            => $TOTAL_REMAINING,
-                        'PAID_AMOUNT'              => 0,
-                        'BALANCE'                  => $TOTAL_REMAINING,
-                        'IS_PAID'                  => 0,
-                        'STATUS'                   => 'A',
-                        'IS_DOWN_PAYMENT'          => 0,
-                    ];
-                    db_perform_account('DOA_ENROLLMENT_LEDGER', $BILLING_LEDGER_DATA2, 'insert');
-                }
-
-                $row_created_enrollment = true;
-                $rows_created++;
+                db_perform_account('DOA_ENROLLMENT_LEDGER', $BILLING_LEDGER_DATA2, 'insert');
             }
+
+            $row_created_enrollment = true;
+            $rows_created++;
         }
 
-        // --- HANDLE EXPLICIT WALLET CREDIT (from new columns) ---
-        // Based on the confirmed CSV layout:
-        // Index 35 = Wallet Credit
-        // Index 36 = Wallet Credit Note
-
-        // Ensure the array has enough elements to prevent "Undefined offset" errors
-        // if the last columns are empty and get trimmed by fgetcsv
-        $wallet_credit_index = $col_map['WALLET CREDIT'] ?? null;
-        $wallet_credit_note_index = $col_map['WALLET CREDIT NOTE'] ?? null;
-
-        $raw_wallet_credit = '';
-        if ($wallet_credit_index !== null && isset($getData[$wallet_credit_index])) {
-            $raw_wallet_credit = trim($getData[$wallet_credit_index]);
-        }
-
-        $wallet_credit_note = '';
-        if ($wallet_credit_note_index !== null && isset($getData[$wallet_credit_note_index])) {
-            $wallet_credit_note = trim($getData[$wallet_credit_note_index]);
-        }
+        // =====================================================
+        // EXPLICIT WALLET CREDIT (from named columns)
+        // =====================================================
+        $raw_wallet_credit  = $get('WALLET CREDIT')      ?? '';
+        $wallet_credit_note = $get('WALLET CREDIT NOTE') ?? '';
 
         $has_explicit_wallet_credit = false;
 
@@ -1225,7 +1236,6 @@ function handleCustomerEnrollmentsUpload()
                 if ($dup_check && $dup_check->RecordCount() > 0) {
                     $duplicate_rows[] = "Line $lineNumber — wallet credit with this note already imported today for " . htmlspecialchars($email);
                 } else {
-                    // Get current running balance
                     $current_sum_data = $db_account->Execute("SELECT SUM(BALANCE_LEFT) AS TOTAL_BALANCE 
                                                               FROM DOA_CUSTOMER_WALLET 
                                                               WHERE PK_USER_MASTER = " . $PK_USER_MASTER . " 
@@ -1233,7 +1243,6 @@ function handleCustomerEnrollmentsUpload()
                     $current_total = ($current_sum_data && $current_sum_data->RecordCount() > 0) ? (float)$current_sum_data->fields['TOTAL_BALANCE'] : 0;
                     $new_total_balance = $current_total + $explicit_wallet_amount;
 
-                    // Generate Receipt Number
                     $receipt_lookup = $db_account->Execute("SELECT RECEIPT_NUMBER FROM DOA_CUSTOMER_WALLET WHERE RECEIPT_NUMBER IS NOT NULL AND RECEIPT_NUMBER != '' ORDER BY PK_CUSTOMER_WALLET DESC LIMIT 1");
                     if ($receipt_lookup && $receipt_lookup->RecordCount() > 0) {
                         $last_receipt = $receipt_lookup->fields['RECEIPT_NUMBER'];
@@ -1251,7 +1260,7 @@ function handleCustomerEnrollmentsUpload()
                         'CREDIT'                 => $explicit_wallet_amount,
                         'BALANCE_LEFT'           => $new_total_balance,
                         'DESCRIPTION'            => 'Imported Wallet Credit',
-                        'PK_PAYMENT_TYPE'        => 12, // Manual Payment
+                        'PK_PAYMENT_TYPE'        => 12,
                         'RECEIPT_NUMBER'         => $new_receipt,
                         'NOTE'                   => $wallet_credit_note,
                         'IS_DELETED'             => 0,
@@ -1265,8 +1274,9 @@ function handleCustomerEnrollmentsUpload()
             }
         }
 
-        // MISC ENROLLMENT
+        // =====================================================
         // MISC ENROLLMENT / WALLET CREDIT
+        // =====================================================
         $should_create_misc = false;
         $should_add_to_wallet = false;
         $misc_amount = 0;
@@ -1275,13 +1285,10 @@ function handleCustomerEnrollmentsUpload()
             $should_add_to_wallet = true;
             $misc_amount = $account_balance;
         } elseif ($account_balance < 0) {
-            // Negative value = Debt. 
             if ($TOTAL_LESSONS <= 0) {
-                // NO LESSONS: Use their full account balance
                 $should_create_misc = true;
                 $misc_amount = abs($account_balance);
             } elseif ($amount_owed_for_misc > 0) {
-                // HAS LESSONS, BUT OWES EXTRA: Use the leftover debt
                 $should_create_misc = true;
                 $misc_amount = $amount_owed_for_misc;
             }
@@ -1299,16 +1306,13 @@ function handleCustomerEnrollmentsUpload()
             if ($dup_check && $dup_check->RecordCount() > 0) {
                 $duplicate_rows[] = "Line $lineNumber — wallet credit already imported today for " . htmlspecialchars($email);
             } else {
-                // 1. Get the current running balance of ALL wallet rows for this user
                 $current_sum_data = $db_account->Execute("SELECT SUM(BALANCE_LEFT) AS TOTAL_BALANCE 
                                                           FROM DOA_CUSTOMER_WALLET 
                                                           WHERE PK_USER_MASTER = " . $PK_USER_MASTER . " 
                                                           AND IS_DELETED = 0");
                 $current_total = ($current_sum_data && $current_sum_data->RecordCount() > 0) ? (float)$current_sum_data->fields['TOTAL_BALANCE'] : 0;
-
                 $new_total_balance = $current_total + $misc_amount;
 
-                // 2. Generate a Receipt Number
                 $receipt_lookup = $db_account->Execute("SELECT RECEIPT_NUMBER FROM DOA_CUSTOMER_WALLET WHERE RECEIPT_NUMBER IS NOT NULL AND RECEIPT_NUMBER != '' ORDER BY PK_CUSTOMER_WALLET DESC LIMIT 1");
                 if ($receipt_lookup && $receipt_lookup->RecordCount() > 0) {
                     $last_receipt = $receipt_lookup->fields['RECEIPT_NUMBER'];
@@ -1318,14 +1322,13 @@ function handleCustomerEnrollmentsUpload()
                     $new_receipt = 'PMT-1';
                 }
 
-                // 3. Insert the Transaction as a parent row (CUSTOMER_WALLET_PARENT = 0) to match the UI
                 $WALLET_DATA = [
-                    'CUSTOMER_WALLET_PARENT' => 0, // The UI queries this
+                    'CUSTOMER_WALLET_PARENT' => 0,
                     'PK_USER_MASTER'         => $PK_USER_MASTER,
                     'CURRENT_BALANCE'        => $misc_amount,
                     'DEBIT'                  => 0,
                     'CREDIT'                 => $misc_amount,
-                    'BALANCE_LEFT'           => $new_total_balance, // Set the running total
+                    'BALANCE_LEFT'           => $new_total_balance,
                     'DESCRIPTION'            => 'Import Credit',
                     'PK_PAYMENT_TYPE'        => 12,
                     'RECEIPT_NUMBER'         => $new_receipt,
@@ -1347,112 +1350,101 @@ function handleCustomerEnrollmentsUpload()
         }
 
         if ($should_create_misc && $misc_amount > 0) {
-            $dup_check = $db_account->Execute("SELECT PK_ENROLLMENT_MASTER 
-                    FROM DOA_ENROLLMENT_MASTER 
-                    WHERE PK_USER_MASTER = " . $PK_USER_MASTER . " 
-                    AND PK_LOCATION = " . intval($PK_LOCATION) . " 
-                    AND CHARGE_TYPE = 'Miscellaneous' 
-                    AND ENROLLMENT_DATE = '" . date('Y-m-d') . "' 
-                    LIMIT 1");
+            $ENROLLMENT_DATA = [];
 
-            if ($dup_check && $dup_check->RecordCount() > 0) {
-                $duplicate_rows[] = "Line $lineNumber — miscellaneous enrollment already exists for " . htmlspecialchars($email);
+            $enrollment_data = $db_account->Execute("SELECT ENROLLMENT_ID FROM `DOA_ENROLLMENT_MASTER` 
+                        WHERE `PK_USER_MASTER` = " . $PK_USER_MASTER . " 
+                        ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
+            if ($enrollment_data && $enrollment_data->RecordCount() > 0) {
+                $last_enrollment_id = str_replace($enrollment_char, '', $enrollment_data->fields['ENROLLMENT_ID']);
+                $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . (intval($last_enrollment_id) + 1);
             } else {
-                $ENROLLMENT_DATA = [];
-
-                $enrollment_data = $db_account->Execute("SELECT ENROLLMENT_ID FROM `DOA_ENROLLMENT_MASTER` 
-                            WHERE `PK_USER_MASTER` = " . $PK_USER_MASTER . " 
-                            ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
-                if ($enrollment_data && $enrollment_data->RecordCount() > 0) {
-                    $last_enrollment_id = str_replace($enrollment_char, '', $enrollment_data->fields['ENROLLMENT_ID']);
-                    $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . (intval($last_enrollment_id) + 1);
-                } else {
-                    $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . $account_data->fields['ENROLLMENT_ID_NUM'];
-                }
-
-                $cen_data = $db_account->Execute("SELECT CUSTOMER_ENROLLMENT_NUMBER FROM `DOA_ENROLLMENT_MASTER` 
-                     WHERE PK_USER_MASTER = " . $PK_USER_MASTER . " 
-                     ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
-                $ENROLLMENT_DATA['CUSTOMER_ENROLLMENT_NUMBER'] = ($cen_data && $cen_data->RecordCount() > 0)
-                    ? $cen_data->fields['CUSTOMER_ENROLLMENT_NUMBER'] + 1 : 1;
-
-                $ENROLLMENT_DATA['PK_USER_MASTER']       = $PK_USER_MASTER;
-                $ENROLLMENT_DATA['PK_LOCATION']          = $PK_LOCATION;
-                $ENROLLMENT_DATA['CHARGE_TYPE']          = 'Miscellaneous';
-                $ENROLLMENT_DATA['ENROLLMENT_BY_ID']     = $_SESSION['PK_USER'];
-                $ENROLLMENT_DATA['ACTIVE']               = 1;
-                $ENROLLMENT_DATA['STATUS']               = 'A';
-                $ENROLLMENT_DATA['ALL_APPOINTMENT_DONE'] = 0;
-                $ENROLLMENT_DATA['COMPLETED_DATE']       = null;
-                $ENROLLMENT_DATA['ENROLLMENT_DATE']      = date('Y-m-d');
-                $ENROLLMENT_DATA['EXPIRY_DATE']          = date('Y-m-d', strtotime('+1 month'));
-                $ENROLLMENT_DATA['IS_IMPORTED']          = 1;
-                $ENROLLMENT_DATA['CREATED_BY']           = $_SESSION['PK_USER'];
-                $ENROLLMENT_DATA['CREATED_ON']           = date('Y-m-d H:i');
-                $ENROLLMENT_DATA['PK_ENROLLMENT_TYPE']   = 5;
-
-                db_perform_account('DOA_ENROLLMENT_MASTER', $ENROLLMENT_DATA, 'insert');
-                $PK_ENROLLMENT_MASTER = $db_account->insert_ID();
-
-                $BILLING_DATA = [
-                    'PK_ENROLLMENT_MASTER' => $PK_ENROLLMENT_MASTER,
-                    'BILLING_REF'          => '',
-                    'BILLING_DATE'         => date('Y-m-d'),
-                    'ACTUAL_AMOUNT'        => $misc_amount,
-                    'DISCOUNT'             => 0,
-                    'SUB_TOTAL'            => $misc_amount, // Added: Required NOT NULL column
-                    'SALES_TAX'            => 0,            // Added: Force Tax to 0
-                    'DOWN_PAYMENT'         => 0,
-                    'BALANCE_PAYABLE'      => $misc_amount,
-                    'TOTAL_AMOUNT'         => $misc_amount,
-                    'PAYMENT_METHOD'       => 'One Time',
-                    'PAYMENT_TERM'         => '',
-                    'NUMBER_OF_PAYMENT'    => 0,
-                    'FIRST_DUE_DATE'       => date('Y-m-d'),
-                    'INSTALLMENT_AMOUNT'   => 0,
-                ];
-                db_perform_account('DOA_ENROLLMENT_BILLING', $BILLING_DATA, 'insert');
-                $PK_ENROLLMENT_BILLING = $db_account->insert_ID();
-
-                if ($misc_service && $misc_service->RecordCount() > 0) {
-                    $SERVICE_DATA = [
-                        'PK_ENROLLMENT_MASTER' => $PK_ENROLLMENT_MASTER,
-                        'PK_SERVICE_MASTER'    => $misc_service->fields['PK_SERVICE_MASTER'],
-                        'PK_SERVICE_CODE'      => $misc_service->fields['PK_SERVICE_CODE'],
-                        'SERVICE_DETAILS'      => $misc_service->fields['SERVICE_NAME'],
-                        'NUMBER_OF_SESSION'    => 1,
-                        'PRICE_PER_SESSION'    => $misc_amount,
-                        'TOTAL'                => $misc_amount,
-                        'TOTAL_AMOUNT_PAID'    => 0,
-                        'DISCOUNT'             => 0,
-                        'FINAL_AMOUNT'         => $misc_amount,
-                        'STATUS'               => 'A',
-                    ];
-                    db_perform_account('DOA_ENROLLMENT_SERVICE', $SERVICE_DATA, 'insert');
-                }
-
-                $BILLING_LEDGER_DATA = [
-                    'PK_ENROLLMENT_MASTER'     => $PK_ENROLLMENT_MASTER,
-                    'PK_ENROLLMENT_BILLING '   => $PK_ENROLLMENT_BILLING,
-                    'TRANSACTION_TYPE'         => 'Billing',
-                    'ENROLLMENT_LEDGER_PARENT' => 0,
-                    'DUE_DATE'                 => date('Y-m-d'),
-                    'BILLED_AMOUNT'            => $misc_amount,
-                    'PAID_AMOUNT'              => 0,
-                    'BALANCE'                  => $misc_amount,
-                    'IS_PAID'                  => 0,
-                    'STATUS'                   => 'A',
-                    'IS_DOWN_PAYMENT'          => 0,
-                ];
-                db_perform_account('DOA_ENROLLMENT_LEDGER', $BILLING_LEDGER_DATA, 'insert');
-
-                if ($row_created_enrollment) {
-                    $misc_rows[] = "Line $lineNumber — misc enrollment for " . htmlspecialchars($email) . " ($" . number_format($misc_amount, 2) . " from account balance)";
-                } else {
-                    $balance_only_rows[] = "Line $lineNumber — balance-only enrollment for " . htmlspecialchars($email) . " ($" . number_format($misc_amount, 2) . " owed)";
-                }
-                $rows_created++;
+                $ENROLLMENT_DATA['ENROLLMENT_ID'] = $enrollment_char . $account_data->fields['ENROLLMENT_ID_NUM'];
             }
+
+            $cen_data = $db_account->Execute("SELECT CUSTOMER_ENROLLMENT_NUMBER FROM `DOA_ENROLLMENT_MASTER` 
+                 WHERE PK_USER_MASTER = " . $PK_USER_MASTER . " 
+                 ORDER BY PK_ENROLLMENT_MASTER DESC LIMIT 1");
+            $ENROLLMENT_DATA['CUSTOMER_ENROLLMENT_NUMBER'] = ($cen_data && $cen_data->RecordCount() > 0)
+                ? $cen_data->fields['CUSTOMER_ENROLLMENT_NUMBER'] + 1 : 1;
+
+            $ENROLLMENT_DATA['ENROLLMENT_NAME']      = $get('ENROLLMENT NAME') ?? '';
+            $ENROLLMENT_DATA['PK_USER_MASTER']       = $PK_USER_MASTER;
+            $ENROLLMENT_DATA['PK_LOCATION']          = $PK_LOCATION;
+            $ENROLLMENT_DATA['CHARGE_TYPE']          = 'Miscellaneous';
+            $ENROLLMENT_DATA['ENROLLMENT_BY_ID']     = $_SESSION['PK_USER'];
+            $ENROLLMENT_DATA['ACTIVE']               = 1;
+            $ENROLLMENT_DATA['STATUS']               = 'A';
+            $ENROLLMENT_DATA['ALL_APPOINTMENT_DONE'] = 0;
+            $ENROLLMENT_DATA['COMPLETED_DATE']       = null;
+            $ENROLLMENT_DATA['ENROLLMENT_DATE']      = date('Y-m-d');
+            $ENROLLMENT_DATA['EXPIRY_DATE']          = date('Y-m-d', strtotime('+1 month'));
+            $ENROLLMENT_DATA['IS_IMPORTED']          = 1;
+            $ENROLLMENT_DATA['CREATED_BY']           = $_SESSION['PK_USER'];
+            $ENROLLMENT_DATA['CREATED_ON']           = date('Y-m-d H:i');
+            $ENROLLMENT_DATA['PK_ENROLLMENT_TYPE']   = 5;
+
+            db_perform_account('DOA_ENROLLMENT_MASTER', $ENROLLMENT_DATA, 'insert');
+            $PK_ENROLLMENT_MASTER = $db_account->insert_ID();
+
+            $BILLING_DATA = [
+                'PK_ENROLLMENT_MASTER' => $PK_ENROLLMENT_MASTER,
+                'BILLING_REF'          => '',
+                'BILLING_DATE'         => date('Y-m-d'),
+                'ACTUAL_AMOUNT'        => $misc_amount,
+                'DISCOUNT'             => 0,
+                'SUB_TOTAL'            => $misc_amount,
+                'SALES_TAX'            => 0,
+                'DOWN_PAYMENT'         => 0,
+                'BALANCE_PAYABLE'      => $misc_amount,
+                'TOTAL_AMOUNT'         => $misc_amount,
+                'PAYMENT_METHOD'       => 'One Time',
+                'PAYMENT_TERM'         => '',
+                'NUMBER_OF_PAYMENT'    => 0,
+                'FIRST_DUE_DATE'       => date('Y-m-d'),
+                'INSTALLMENT_AMOUNT'   => 0,
+            ];
+            db_perform_account('DOA_ENROLLMENT_BILLING', $BILLING_DATA, 'insert');
+            $PK_ENROLLMENT_BILLING = $db_account->insert_ID();
+
+            if ($misc_service && $misc_service->RecordCount() > 0) {
+                $SERVICE_DATA = [
+                    'PK_ENROLLMENT_MASTER' => $PK_ENROLLMENT_MASTER,
+                    'PK_SERVICE_MASTER'    => $misc_service->fields['PK_SERVICE_MASTER'],
+                    'PK_SERVICE_CODE'      => $misc_service->fields['PK_SERVICE_CODE'],
+                    'SERVICE_DETAILS'      => $misc_service->fields['SERVICE_NAME'],
+                    'NUMBER_OF_SESSION'    => 1,
+                    'PRICE_PER_SESSION'    => $misc_amount,
+                    'TOTAL'                => $misc_amount,
+                    'TOTAL_AMOUNT_PAID'    => 0,
+                    'DISCOUNT'             => 0,
+                    'FINAL_AMOUNT'         => $misc_amount,
+                    'STATUS'               => 'A',
+                ];
+                db_perform_account('DOA_ENROLLMENT_SERVICE', $SERVICE_DATA, 'insert');
+            }
+
+            $BILLING_LEDGER_DATA = [
+                'PK_ENROLLMENT_MASTER'     => $PK_ENROLLMENT_MASTER,
+                'PK_ENROLLMENT_BILLING '   => $PK_ENROLLMENT_BILLING,
+                'TRANSACTION_TYPE'         => 'Billing',
+                'ENROLLMENT_LEDGER_PARENT' => 0,
+                'DUE_DATE'                 => date('Y-m-d'),
+                'BILLED_AMOUNT'            => $misc_amount,
+                'PAID_AMOUNT'              => 0,
+                'BALANCE'                  => $misc_amount,
+                'IS_PAID'                  => 0,
+                'STATUS'                   => 'A',
+                'IS_DOWN_PAYMENT'          => 0,
+            ];
+            db_perform_account('DOA_ENROLLMENT_LEDGER', $BILLING_LEDGER_DATA, 'insert');
+
+            if ($row_created_enrollment) {
+                $misc_rows[] = "Line $lineNumber — misc enrollment for " . htmlspecialchars($email) . " ($" . number_format($misc_amount, 2) . " from account balance)";
+            } else {
+                $balance_only_rows[] = "Line $lineNumber — balance-only enrollment for " . htmlspecialchars($email) . " ($" . number_format($misc_amount, 2) . " owed)";
+            }
+            $rows_created++;
         }
 
         $lineNumber++;

@@ -353,6 +353,8 @@ sort($lessonTypes);
                                                                             DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER,
                                                                             DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_SERVICE,
                                                                             DOA_ENROLLMENT_SERVICE.NUMBER_OF_SESSION,
+                                                                            DOA_USERS.PK_USER,
+                                                                            DOA_USER_MASTER.PK_USER_MASTER,
                                                                             CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS CUSTOMER_NAME,
                                                                             DOA_ENROLLMENT_MASTER.ENROLLMENT_NAME,
                                                                             DOA_ENROLLMENT_MASTER.ENROLLMENT_ID,
@@ -392,7 +394,7 @@ sort($lessonTypes);
                                                         $displayedCount++;
                                             ?>
                                                         <tr>
-                                                            <td style="text-align: center;"><?= htmlspecialchars($row->fields['CUSTOMER_NAME']) ?></td>
+                                                            <td style="text-align: center;"><a target="_blank" href="customer.php?id=<?= $row->fields['PK_USER'] ?>&master_id=<?= $row->fields['PK_USER_MASTER'] ?>"><?= $row->fields['CUSTOMER_NAME'] ?></a></td>
                                                             <td style="text-align: center;">
                                                                 <?php
                                                                 $enrollmentName = trim($row->fields['ENROLLMENT_NAME']);

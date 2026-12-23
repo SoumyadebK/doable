@@ -15,6 +15,8 @@ $YEAR = date('Y');
 $from_date = date('Y-m-d', strtotime($_GET['start_date'] ?? date('Y-m-d')));
 $to_date = date('Y-m-d', strtotime($_GET['end_date'] ?? date('Y-m-d')));
 
+$instructor_id = $_GET['instructor_id'] ?? '';
+
 if (!empty($_GET['START_DATE'])) {
     $type = isset($_GET['view']) ? 'view' : 'export';
     $generate_pdf = isset($_GET['generate_pdf']) ? 1 : 0;
@@ -24,12 +26,15 @@ if (!empty($_GET['START_DATE'])) {
     $START_DATE = $_GET['START_DATE'];
     $END_DATE = $_GET['END_DATE'];
 
+    $extra = '&instructor_id=' . urlencode($instructor_id);
+
+
     if ($generate_pdf === 1) {
-        header('location:generate_report_pdf.php?week_number=' . $WEEK_NUMBER . '&start_date=' . $START_DATE . '&end_date=' . $END_DATE . '&report_type=' . $report_name);
+        header('location:generate_report_pdf.php?week_number=' . $WEEK_NUMBER . '&start_date=' . $START_DATE . '&end_date=' . $END_DATE . '&report_type=' . $report_name . $extra);
     } elseif ($generate_excel === 1) {
-        header('location:excel_' . $report_name . '.php?week_number=' . $WEEK_NUMBER . '&start_date=' . $START_DATE . '&end_date=' . $END_DATE . '&report_type=' . $report_name);
+        header('location:excel_' . $report_name . '.php?week_number=' . $WEEK_NUMBER . '&start_date=' . $START_DATE . '&end_date=' . $END_DATE . '&report_type=' . $report_name . $extra);
     } else {
-        header('location:earned_income_report.php?week_number=' . $WEEK_NUMBER . '&start_date=' . $START_DATE . '&end_date=' . $END_DATE . '&type=' . $type);
+        header('location:earned_income_report.php?week_number=' . $WEEK_NUMBER . '&start_date=' . $START_DATE . '&end_date=' . $END_DATE . '&type=' . $type . $extra);
     }
     exit;
 }
@@ -116,8 +121,35 @@ if (!empty($_GET['START_DATE'])) {
                                             </div>
                                         </div>
                                         <div class="col-4">
+                                            <!-- ✅ NEW: Instructor filter -->
+                                            <select name="instructor_id" id="instructor_id" class="form-control" style="display:inline-block; width:auto;">
+                                                <option value="">All Teachers</option>
+                                                <?php
+                                                $instr_list = $db_account->Execute("
+                                                                                    SELECT DISTINCT U.PK_USER, CONCAT(U.FIRST_NAME,' ',U.LAST_NAME) AS NAME
+                                                                                    FROM DOA_APPOINTMENT_SERVICE_PROVIDER ASP
+                                                                                    INNER JOIN $master_database.DOA_USERS U ON ASP.PK_USER = U.PK_USER
+                                                                                    WHERE ASP.PK_APPOINTMENT_MASTER IN (
+                                                                                        SELECT PK_APPOINTMENT_MASTER FROM DOA_APPOINTMENT_MASTER
+                                                                                        WHERE PK_APPOINTMENT_STATUS = 2
+                                                                                        AND PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
+                                                                                        AND DATE BETWEEN '" . $from_date . "' AND '" . $to_date . "'
+                                                                                    )
+                                                                                    ORDER BY NAME ASC
+                                                                                ");
+                                                while (!$instr_list->EOF) {
+                                                    $sel = (($_GET['instructor_id'] ?? '') == $instr_list->fields['PK_USER']) ? 'selected' : '';
+                                                    echo '<option value="' . $instr_list->fields['PK_USER'] . '" ' . $sel . '>'
+                                                        . htmlspecialchars($instr_list->fields['NAME']) . '</option>';
+                                                    $instr_list->MoveNext();
+                                                }
+                                                ?>
+                                            </select>
+
                                             <?php if (in_array('Reports Create', $PERMISSION_ARRAY)) { ?>
                                                 <input type="submit" name="view" value="View" class="btn btn-info" style="background-color: #39B54A !important;">
+                                                <input type="submit" name="generate_pdf" value="Generate PDF" class="btn btn-info" style="background-color: #39B54A !important;">
+                                                <input type="submit" name="generate_excel" value="Generate Excel" class="btn btn-info" style="background-color: #39B54A !important;">
                                             <?php } ?>
                                         </div>
                                     </div>
@@ -165,22 +197,24 @@ if (!empty($_GET['START_DATE'])) {
                                             $total_tax_amount = 0;
                                             $lesson_count = 0;
 
-                                            // FIXED QUERY: Start from Appointment Master to catch ALL lessons
-                                            // We use LEFT JOINs for Enrollment so ad-hoc/group classes are included.
-                                            $query = "SELECT 
-                                                        AP.PK_APPOINTMENT_MASTER,
-                                                        AP.PK_ENROLLMENT_MASTER,
-                                                        AP.DATE, 
-                                                        AP.START_TIME, 
-                                                        AP.END_TIME,
-                                                        AP.PK_SERVICE_MASTER,
-                                                        AP.PK_SCHEDULING_CODE,
-                                                        AP.PK_APPOINTMENT_STATUS
-                                                      FROM DOA_APPOINTMENT_MASTER AP
-                                                      WHERE AP.PK_APPOINTMENT_STATUS = 2 
-                                                      AND AP.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ") 
-                                                      AND AP.DATE BETWEEN '" . $from_date . "' AND '" . $to_date . "' 
-                                                      ORDER BY AP.DATE ASC, AP.START_TIME ASC";
+                                            $instructor_filter = '';
+                                            if ($instructor_id !== '') {
+                                                $instructor_filter = " AND EXISTS (
+                                                                        SELECT 1 FROM DOA_APPOINTMENT_SERVICE_PROVIDER ASPF
+                                                                        WHERE ASPF.PK_APPOINTMENT_MASTER = AP.PK_APPOINTMENT_MASTER
+                                                                        AND ASPF.PK_USER = " . (int)$instructor_id . "
+                                                                    )";
+                                            }
+
+                                            $query = "SELECT AP.PK_APPOINTMENT_MASTER, AP.PK_ENROLLMENT_MASTER, AP.DATE,
+                                                            AP.START_TIME, AP.END_TIME, AP.PK_SERVICE_MASTER,
+                                                            AP.PK_SCHEDULING_CODE, AP.PK_APPOINTMENT_STATUS
+                                                    FROM DOA_APPOINTMENT_MASTER AP
+                                                    WHERE AP.PK_APPOINTMENT_STATUS = 2
+                                                        AND AP.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
+                                                        AND AP.DATE BETWEEN '" . $from_date . "' AND '" . $to_date . "'"
+                                                . $instructor_filter . "
+                                                    ORDER BY AP.DATE ASC, AP.START_TIME ASC";
 
                                             $row = $db_account->Execute($query);
 
