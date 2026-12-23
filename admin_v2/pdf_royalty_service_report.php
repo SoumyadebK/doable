@@ -437,7 +437,6 @@ foreach ($resultsArray as $key => $result) {
                                         <td><?= '$' . number_format($TOTAL_AMOUNT_PAID, 2) ?></td>
                                     </tr>
                                     <?php
-                                    $payment_data->MoveNext();
                                     $i++;
                                     if (($last_date != $payment_data->fields['PAYMENT_DATE']) || ($i == $total_record)) { ?>
                                         <tr>
@@ -471,6 +470,7 @@ foreach ($resultsArray as $key => $result) {
                                         $MISC_TOTAL_DAILY = 0;
                                     }
                                     $last_date = $payment_data->fields['PAYMENT_DATE'];
+                                    $payment_data->MoveNext();
                                 }
                                 ?>
                             </tbody>

@@ -591,7 +591,8 @@ if (!empty($_GET['generate_pdf']) || !empty($_GET['generate_excel'])) {
 </style>
 
 <body class="skin-default-dark fixed-layout">
-    <?php require_once('../includes/loader.php'); ?>
+    <?php //require_once('../includes/loader.php'); 
+    ?>
     <div id="main-wrapper">
 
         <div class="page-wrapper" style="padding-top: 0px !important;">
@@ -892,7 +893,6 @@ if (!empty($_GET['generate_pdf']) || !empty($_GET['generate_excel'])) {
                                                         <td><?= '$' . number_format($TOTAL_AMOUNT_PAID, 2) ?></td>
                                                     </tr>
                                                     <?php
-                                                    $payment_data->MoveNext();
                                                     $i++;
                                                     if (($last_date != $payment_data->fields['PAYMENT_DATE']) || ($i == $total_record)) { ?>
                                                         <tr>
@@ -925,6 +925,7 @@ if (!empty($_GET['generate_pdf']) || !empty($_GET['generate_excel'])) {
                                                         $MISC_TOTAL_DAILY = 0;
                                                     }
                                                     $last_date = $payment_data->fields['PAYMENT_DATE'];
+                                                    $payment_data->MoveNext();
                                                 }
                                                 ?>
                                                 <!--<tr>

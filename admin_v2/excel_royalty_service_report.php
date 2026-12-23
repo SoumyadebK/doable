@@ -563,7 +563,6 @@ while (!$payment_data->EOF) {
     $objPHPExcel->getActiveSheet()->getCell($cell_no)->setValue(number_format($TOTAL_AMOUNT_PAID, 2, '.', ''));
     $objPHPExcel->getActiveSheet()->getStyle($cell_no)->getAlignment()->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER);
 
-    $payment_data->MoveNext();
     $i++;
     $line++;
     if (($last_date != $payment_data->fields['PAYMENT_DATE']) || ($i == $total_record)) {
@@ -638,6 +637,7 @@ while (!$payment_data->EOF) {
         $MISC_TOTAL_DAILY = 0;
     }
     $last_date = $payment_data->fields['PAYMENT_DATE'];
+    $payment_data->MoveNext();
 }
 
 // ---- Refunds section ----
