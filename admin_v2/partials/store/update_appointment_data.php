@@ -19,6 +19,7 @@ if ($APPOINTMENT_TYPE == 'group_class') {
     } else {
         $convertedTime = date('H:i:s', strtotime('+30 minutes', strtotime($startTime)));
     }
+    $GROUP_CLASS_DATA['GROUP_NAME'] = $_POST['GROUP_NAME'];
     $GROUP_CLASS_DATA['START_TIME'] = date('H:i:s', strtotime($_POST['START_TIME']));
     $GROUP_CLASS_DATA['END_TIME'] = date('H:i:s', strtotime($_POST['END_TIME']));
     $GROUP_CLASS_DATA['PK_APPOINTMENT_STATUS'] = isset($_POST['PK_APPOINTMENT_STATUS_NEW']) ? $_POST['PK_APPOINTMENT_STATUS_NEW'] : $_POST['PK_APPOINTMENT_STATUS_OLD'];
