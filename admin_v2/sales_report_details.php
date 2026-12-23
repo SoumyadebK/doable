@@ -112,7 +112,6 @@ if (!empty($_GET['START_DATE'])) {
         border-radius: 0.375rem !important;
     }
 
-    /* Table styling for distinct sections */
     .section-header {
         background-color: #f1f3f5 !important;
         font-weight: bold;
@@ -215,327 +214,359 @@ if (!empty($_GET['START_DATE'])) {
                 </div>
 
                 <?php
-                if ($type === 'export') {
-                    // Export logic (keeping your original structure)
-                    $response = json_decode($post_data ?? '');
-                    if (isset($response->error)) {
-                        echo '<div class="alert alert-danger alert-dismissible" role="alert">' . $response->error_description . '</div>';
-                    } elseif (isset($response->errors)) {
-                        if (isset($response->errors->errors[0])) {
-                            echo '<div class="alert alert-danger alert-dismissible" role="alert">' . $response->errors->errors[0] . '</div>';
-                        } else {
-                            echo '<div class="alert alert-danger alert-dismissible" role="alert">' . $response->message . '</div>';
-                        }
-                    } else {
-                        echo "<h3>Data export to Arthur Murray API Successfully</h3>";
-                    }
-                } else {
-                    // Build the service provider filter condition
-                    $service_provider_filter = "";
-                    if (!empty($service_provider_id) && $service_provider_id != '0') {
-                        $service_provider_filter = "AND DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER IN (
-                                                    SELECT DISTINCT PK_ENROLLMENT_MASTER 
-                                                    FROM DOA_ENROLLMENT_SERVICE_PROVIDER 
-                                                    WHERE SERVICE_PROVIDER_ID IN (" . $service_provider_id . ")
-                                                )";
-                    }
+                // Build the service provider filter condition
+                $service_provider_filter = "";
+                if (!empty($service_provider_id) && $service_provider_id != '0') {
+                    $service_provider_filter = "AND DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER IN (
+                                                SELECT DISTINCT PK_ENROLLMENT_MASTER 
+                                                FROM DOA_ENROLLMENT_SERVICE_PROVIDER 
+                                                WHERE SERVICE_PROVIDER_ID IN (" . $service_provider_id . ")
+                                            )";
+                }
 
-                    // Query 1: All Positive Sales (Includes Active and Cancelled original amounts)
-                    $row_active = $db_account->Execute("
-                        SELECT 
-                            DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER,
-                            DOA_ENROLLMENT_MASTER.ENROLLMENT_BY_ID,
-                            DOA_ENROLLMENT_MASTER.ENROLLMENT_DATE AS DATE,
-                            DOA_ENROLLMENT_MASTER.ENROLLMENT_NAME,
-                            DOA_ENROLLMENT_MASTER.ENROLLMENT_ID,
-                            DOA_ENROLLMENT_MASTER.MISC_ID,
-                            CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS CLIENT,
-                            IFNULL(DOA_ENROLLMENT_BILLING.TOTAL_AMOUNT, 0) AS TOTAL_AMOUNT,
-                            DOA_ENROLLMENT_MASTER.STATUS
-                        FROM DOA_ENROLLMENT_MASTER
-                        INNER JOIN $master_database.DOA_USER_MASTER AS DOA_USER_MASTER 
-                            ON DOA_ENROLLMENT_MASTER.PK_USER_MASTER = DOA_USER_MASTER.PK_USER_MASTER
-                        INNER JOIN $master_database.DOA_USERS AS DOA_USERS 
-                            ON DOA_USERS.PK_USER = DOA_USER_MASTER.PK_USER
-                        LEFT JOIN DOA_ENROLLMENT_BILLING 
-                            ON DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER
-                        WHERE DOA_USERS.IS_DELETED = 0 
-                        AND DOA_USERS.ACTIVE = 1
-                        AND DOA_ENROLLMENT_MASTER.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
-                        AND DOA_ENROLLMENT_MASTER.ENROLLMENT_DATE BETWEEN '" . date('Y-m-d', strtotime($from_date)) . "' 
-                        AND '" . date('Y-m-d', strtotime($to_date)) . "'
-                        AND DOA_ENROLLMENT_MASTER.IS_IMPORTED = 0
-                        $service_provider_filter
-                        ORDER BY DATE DESC
-                    ");
+                // Query 1: All Positive Sales
+                $row_active = $db_account->Execute("
+                    SELECT 
+                        DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER,
+                        DOA_ENROLLMENT_MASTER.ENROLLMENT_BY_ID,
+                        DOA_ENROLLMENT_MASTER.ENROLLMENT_DATE AS DATE,
+                        DOA_ENROLLMENT_MASTER.ENROLLMENT_NAME,
+                        DOA_ENROLLMENT_MASTER.ENROLLMENT_ID,
+                        DOA_ENROLLMENT_MASTER.MISC_ID,
+                        CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS CLIENT,
+                        IFNULL(DOA_ENROLLMENT_BILLING.TOTAL_AMOUNT, 0) AS TOTAL_AMOUNT,
+                        DOA_ENROLLMENT_MASTER.STATUS
+                    FROM DOA_ENROLLMENT_MASTER
+                    INNER JOIN $master_database.DOA_USER_MASTER AS DOA_USER_MASTER 
+                        ON DOA_ENROLLMENT_MASTER.PK_USER_MASTER = DOA_USER_MASTER.PK_USER_MASTER
+                    INNER JOIN $master_database.DOA_USERS AS DOA_USERS 
+                        ON DOA_USERS.PK_USER = DOA_USER_MASTER.PK_USER
+                    LEFT JOIN DOA_ENROLLMENT_BILLING 
+                        ON DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER
+                    WHERE DOA_USERS.IS_DELETED = 0 
+                    AND DOA_USERS.ACTIVE = 1
+                    AND DOA_ENROLLMENT_MASTER.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
+                    AND DOA_ENROLLMENT_MASTER.ENROLLMENT_DATE BETWEEN '" . date('Y-m-d', strtotime($from_date)) . "' 
+                    AND '" . date('Y-m-d', strtotime($to_date)) . "'
+                    AND DOA_ENROLLMENT_MASTER.IS_IMPORTED = 0
+                    $service_provider_filter
+                    ORDER BY DATE DESC
+                ");
 
-                    // Query 2: Cancellations (Only the unused/deducted amounts)
-                    $row_cancelled = $db_account->Execute("
-                        SELECT 
-                            DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER,
-                            DOA_ENROLLMENT_MASTER.ENROLLMENT_BY_ID,
-                            MAX(DOA_ENROLLMENT_CANCEL.CANCEL_DATE) AS DATE,
-                            DOA_ENROLLMENT_MASTER.ENROLLMENT_NAME,
-                            DOA_ENROLLMENT_MASTER.ENROLLMENT_ID,
-                            DOA_ENROLLMENT_MASTER.MISC_ID,
-                            CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS CLIENT,
-                            SUM(DOA_ENROLLMENT_CANCEL.ACTUAL_AMOUNT) AS ORIGINAL_SALE,
-                            SUM(DOA_ENROLLMENT_CANCEL.CANCEL_AMOUNT) AS CANCELLED_AMOUNT,
-                            DOA_ENROLLMENT_MASTER.STATUS
-                        FROM DOA_ENROLLMENT_CANCEL
-                        INNER JOIN DOA_ENROLLMENT_MASTER 
-                            ON DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_CANCEL.PK_ENROLLMENT_MASTER
-                        INNER JOIN $master_database.DOA_USER_MASTER AS DOA_USER_MASTER 
-                            ON DOA_ENROLLMENT_MASTER.PK_USER_MASTER = DOA_USER_MASTER.PK_USER_MASTER
-                        INNER JOIN $master_database.DOA_USERS AS DOA_USERS 
-                            ON DOA_USERS.PK_USER = DOA_USER_MASTER.PK_USER
-                        WHERE DOA_USERS.IS_DELETED = 0 
-                        AND DOA_USERS.ACTIVE = 1
-                        AND DOA_ENROLLMENT_MASTER.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
-                        AND DOA_ENROLLMENT_CANCEL.CANCEL_DATE BETWEEN '" . date('Y-m-d', strtotime($from_date)) . "' 
-                        AND '" . date('Y-m-d', strtotime($to_date)) . "'
-                        AND DOA_ENROLLMENT_MASTER.IS_IMPORTED = 0
-                        $service_provider_filter
-                        GROUP BY 
-                            DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER,
-                            DOA_ENROLLMENT_MASTER.ENROLLMENT_BY_ID,
-                            DOA_ENROLLMENT_MASTER.ENROLLMENT_NAME,
-                            DOA_ENROLLMENT_MASTER.ENROLLMENT_ID,
-                            DOA_ENROLLMENT_MASTER.MISC_ID,
-                            DOA_USERS.FIRST_NAME, 
-                            DOA_USERS.LAST_NAME,
-                            DOA_ENROLLMENT_MASTER.STATUS
-                        ORDER BY DATE DESC
-                    ");
+                // Query 2: Cancellations
+                $row_cancelled = $db_account->Execute("
+                    SELECT 
+                        DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER,
+                        DOA_ENROLLMENT_MASTER.ENROLLMENT_BY_ID,
+                        MAX(DOA_ENROLLMENT_CANCEL.CANCEL_DATE) AS DATE,
+                        DOA_ENROLLMENT_MASTER.ENROLLMENT_NAME,
+                        DOA_ENROLLMENT_MASTER.ENROLLMENT_ID,
+                        DOA_ENROLLMENT_MASTER.MISC_ID,
+                        CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS CLIENT,
+                        SUM(DOA_ENROLLMENT_CANCEL.ACTUAL_AMOUNT) AS ORIGINAL_SALE,
+                        SUM(DOA_ENROLLMENT_CANCEL.CANCEL_AMOUNT) AS CANCELLED_AMOUNT,
+                        DOA_ENROLLMENT_MASTER.STATUS
+                    FROM DOA_ENROLLMENT_CANCEL
+                    INNER JOIN DOA_ENROLLMENT_MASTER 
+                        ON DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_CANCEL.PK_ENROLLMENT_MASTER
+                    INNER JOIN $master_database.DOA_USER_MASTER AS DOA_USER_MASTER 
+                        ON DOA_ENROLLMENT_MASTER.PK_USER_MASTER = DOA_USER_MASTER.PK_USER_MASTER
+                    INNER JOIN $master_database.DOA_USERS AS DOA_USERS 
+                        ON DOA_USERS.PK_USER = DOA_USER_MASTER.PK_USER
+                    WHERE DOA_USERS.IS_DELETED = 0 
+                    AND DOA_USERS.ACTIVE = 1
+                    AND DOA_ENROLLMENT_MASTER.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ")
+                    AND DOA_ENROLLMENT_CANCEL.CANCEL_DATE BETWEEN '" . date('Y-m-d', strtotime($from_date)) . "' 
+                    AND '" . date('Y-m-d', strtotime($to_date)) . "'
+                    AND DOA_ENROLLMENT_MASTER.IS_IMPORTED = 0
+                    $service_provider_filter
+                    GROUP BY 
+                        DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER,
+                        DOA_ENROLLMENT_MASTER.ENROLLMENT_BY_ID,
+                        DOA_ENROLLMENT_MASTER.ENROLLMENT_NAME,
+                        DOA_ENROLLMENT_MASTER.ENROLLMENT_ID,
+                        DOA_ENROLLMENT_MASTER.MISC_ID,
+                        DOA_USERS.FIRST_NAME, 
+                        DOA_USERS.LAST_NAME,
+                        DOA_ENROLLMENT_MASTER.STATUS
+                    ORDER BY DATE DESC
+                ");
 
-                    $total_sales = 0;
-                    $total_sales_provider = 0;
-                    $total_cancelled = 0;
-                    $total_cancelled_provider = 0;
+                $total_sales = 0;
+                $total_sales_provider = 0;
+                $total_cancelled = 0;
+                $total_cancelled_provider = 0;
                 ?>
-                    <div class="row">
-                        <div class="col-12">
-                            <div class="card">
-                                <div class="card-body">
-                                    <div>
-                                        <img src="../assets/images/background/doable_logo.png" style="margin-bottom:-35px; height: 60px; width: auto;">
-                                        <h3 class="card-title" style="padding-bottom:15px; text-align: center; font-weight: bold"><?= $title ?></h3>
-                                    </div>
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-body">
+                                <div>
+                                    <img src="../assets/images/background/doable_logo.png" style="margin-bottom:-35px; height: 60px; width: auto;">
+                                    <h3 class="card-title" style="padding-bottom:15px; text-align: center; font-weight: bold"><?= $title ?></h3>
+                                </div>
 
-                                    <div class="table-responsive">
-                                        <table id="myTable" class="table table-bordered" data-page-length='50'>
-                                            <thead>
-                                                <tr>
-                                                    <th style="width:50%; text-align: center; vertical-align:auto; font-weight: bold" colspan="6"><?= ($account_data->fields['FRANCHISE'] == 1) ? 'Franchisee: ' : '' ?><?= " (" . $concatenatedResults . ")" . " (" . $concatenatedServiceProviders . ")" ?></th>
-                                                    <th style="width:50%; text-align: center; font-weight: bold" colspan="4">(<?= date('m/d/Y', strtotime($from_date)) ?> - <?= date('m/d/Y', strtotime($to_date)) ?>)</th>
-                                                </tr>
-                                                <tr>
-                                                    <th style="width:10%; text-align: center">Date</th>
-                                                    <th style="width:10%; text-align: center">Student</th>
-                                                    <th style="width:10%; text-align: center">Amount of Sale</th>
-                                                    <th style="width:10%; text-align: center">Service Provider Amount</th>
-                                                    <th style="width:10%; text-align: center">Enrollment Name</th>
-                                                    <th style="width:10%; text-align: center">Services</th>
-                                                    <th style="width:10%; text-align: center">Executive</th>
-                                                    <th style="width:12%; text-align: center">Teacher 1</th>
-                                                    <th style="width:12%; text-align: center">Teacher 2</th>
-                                                    <th style="width:12%; text-align: center">Teacher 3</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
+                                <div class="table-responsive">
+                                    <table id="myTable" class="table table-bordered" data-page-length='50'>
+                                        <thead>
+                                            <tr>
+                                                <th style="width:50%; text-align: center; vertical-align:auto; font-weight: bold" colspan="6"><?= ($account_data->fields['FRANCHISE'] == 1) ? 'Franchisee: ' : '' ?><?= " (" . $concatenatedResults . ")" . " (" . $concatenatedServiceProviders . ")" ?></th>
+                                                <th style="width:50%; text-align: center; font-weight: bold" colspan="4">(<?= date('m/d/Y', strtotime($from_date)) ?> - <?= date('m/d/Y', strtotime($to_date)) ?>)</th>
+                                            </tr>
+                                            <tr>
+                                                <th style="width:10%; text-align: center">Date</th>
+                                                <th style="width:10%; text-align: center">Student</th>
+                                                <th style="width:10%; text-align: center">Amount of Sale</th>
+                                                <th style="width:10%; text-align: center">Service Provider Amount</th>
+                                                <th style="width:10%; text-align: center">Enrollment Name</th>
+                                                <th style="width:10%; text-align: center">Services</th>
+                                                <th style="width:10%; text-align: center">Executive</th>
+                                                <th style="width:12%; text-align: center">Teacher 1</th>
+                                                <th style="width:12%; text-align: center">Teacher 2</th>
+                                                <th style="width:12%; text-align: center">Teacher 3</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
 
-                                                <!-- ============================================== -->
-                                                <!-- SECTION 1: POSITIVE SALES                     -->
-                                                <!-- ============================================== -->
-                                                <tr>
-                                                    <td colspan="10" class="section-header">1. POSITIVE SALES & ENROLLMENTS (Gross)</td>
-                                                </tr>
-                                                <?php
-                                                while (!$row_active->EOF) {
-                                                    $enr_status = $row_active->fields['STATUS'];
-                                                    $name = $row_active->fields['ENROLLMENT_NAME'];
-                                                    $ENROLLMENT_ID = $row_active->fields['ENROLLMENT_ID'];
-                                                    $enrollment_name = empty($name) ? "" : "$name - ";
+                                            <!-- SECTION 1: POSITIVE SALES -->
+                                            <tr>
+                                                <td colspan="10" class="section-header">1. POSITIVE SALES & ENROLLMENTS (Gross)</td>
+                                            </tr>
+                                            <?php
+                                            while (!$row_active->EOF) {
+                                                $enr_status = $row_active->fields['STATUS'];
+                                                $name = $row_active->fields['ENROLLMENT_NAME'];
+                                                $ENROLLMENT_ID = $row_active->fields['ENROLLMENT_ID'];
+                                                $enrollment_name = empty($name) ? "" : "$name - ";
 
-                                                    $sale_amount = $row_active->fields['TOTAL_AMOUNT'];
-                                                    $total_sales += $sale_amount;
+                                                $sale_amount = $row_active->fields['TOTAL_AMOUNT'];
+                                                $total_sales += $sale_amount;
 
-                                                    $serviceCode = [];
-                                                    $serviceCodeData = $db_account->Execute(
-                                                        "SELECT 
-                                                            DOA_SERVICE_CODE.SERVICE_CODE, 
-                                                            DOA_ENROLLMENT_SERVICE.NUMBER_OF_SESSION,
-                                                            DOA_ENROLLMENT_SERVICE.PRICE_PER_SESSION,
-                                                            DOA_ENROLLMENT_SERVICE.ACTUAL_AMOUNT
-                                                        FROM DOA_SERVICE_CODE 
-                                                        JOIN DOA_ENROLLMENT_SERVICE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE 
-                                                        WHERE DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = " . $row_active->fields['PK_ENROLLMENT_MASTER']
-                                                    );
-                                                    while (!$serviceCodeData->EOF) {
-                                                        $session_count = $serviceCodeData->fields['NUMBER_OF_SESSION'];
-                                                        $serviceCode[] = $serviceCodeData->fields['SERVICE_CODE'] . ': ' . $session_count;
-                                                        $serviceCodeData->MoveNext();
+                                                // ---- SERVICES (robust: strategy 1 → 2 → 3) ----
+                                                $serviceCode = [];
+                                                $serviceCodeData = $db_account->Execute(
+                                                    "SELECT 
+                                                        DOA_SERVICE_CODE.SERVICE_CODE, 
+                                                        DOA_ENROLLMENT_SERVICE.NUMBER_OF_SESSION, 
+                                                        DOA_ENROLLMENT_SERVICE.PRICE_PER_SESSION, 
+                                                        DOA_ENROLLMENT_SERVICE.ACTUAL_AMOUNT, 
+                                                        DOA_ENROLLMENT_CANCEL.ACTUAL_AMOUNT AS CANCEL_ACTUAL_AMOUNT, 
+                                                        DOA_ENROLLMENT_CANCEL.CANCEL_AMOUNT 
+                                                    FROM DOA_SERVICE_CODE 
+                                                    JOIN DOA_ENROLLMENT_SERVICE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE 
+                                                    LEFT JOIN DOA_ENROLLMENT_CANCEL ON DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_SERVICE = DOA_ENROLLMENT_CANCEL.PK_ENROLLMENT_SERVICE 
+                                                    WHERE DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = " . $row_active->fields['PK_ENROLLMENT_MASTER']
+                                                );
+                                                while (!$serviceCodeData->EOF) {
+                                                    if (!empty($serviceCodeData->fields['CANCEL_ACTUAL_AMOUNT']) && $serviceCodeData->fields['CANCEL_ACTUAL_AMOUNT'] > 0) {
+                                                        $original_session = ($serviceCodeData->fields['PRICE_PER_SESSION'] > 0)
+                                                            ? ($serviceCodeData->fields['CANCEL_ACTUAL_AMOUNT'] / $serviceCodeData->fields['PRICE_PER_SESSION'])
+                                                            : 0;
+                                                        $remaining_session = (float)$serviceCodeData->fields['NUMBER_OF_SESSION'];
+                                                        $serviceCode[] = $serviceCodeData->fields['SERVICE_CODE'] . ': ' . number_format($remaining_session, 2) . ' / ' . number_format($original_session, 2);
+                                                    } else {
+                                                        if ($serviceCodeData->fields['ACTUAL_AMOUNT'] > 0) {
+                                                            $total_session = ($serviceCodeData->fields['PRICE_PER_SESSION'] > 0)
+                                                                ? ($serviceCodeData->fields['ACTUAL_AMOUNT'] / $serviceCodeData->fields['PRICE_PER_SESSION'])
+                                                                : $serviceCodeData->fields['NUMBER_OF_SESSION'];
+                                                        } else {
+                                                            $total_session = $serviceCodeData->fields['NUMBER_OF_SESSION'];
+                                                        }
+                                                        $serviceCode[] = $serviceCodeData->fields['SERVICE_CODE'] . ': ' . number_format((float)$total_session, 2);
                                                     }
-
-                                                    $executive = $db->Execute("SELECT CONCAT(FIRST_NAME, ' ', LAST_NAME) AS EXECUTIVE FROM DOA_USERS WHERE PK_USER = " . $row_active->fields['ENROLLMENT_BY_ID']);
-
-                                                    $results = $db_account->Execute(
-                                                        "SELECT 
-                                                            CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS SERVICE_PROVIDER, 
-                                                            SERVICE_PROVIDER_PERCENTAGE 
-                                                        FROM DOA_ENROLLMENT_SERVICE_PROVIDER 
-                                                        LEFT JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USERS.PK_USER = DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID 
-                                                        WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $row_active->fields['PK_ENROLLMENT_MASTER']
+                                                    $serviceCodeData->MoveNext();
+                                                }
+                                                if (empty($serviceCode)) {
+                                                    $fallback = $db_account->Execute(
+                                                        "SELECT SC.SERVICE_CODE, ES.NUMBER_OF_SESSION
+                                                         FROM DOA_ENROLLMENT_SERVICE ES
+                                                         LEFT JOIN DOA_SERVICE_CODE SC ON SC.PK_SERVICE_CODE = ES.PK_SERVICE_CODE
+                                                         WHERE ES.PK_ENROLLMENT_MASTER = " . $row_active->fields['PK_ENROLLMENT_MASTER']
                                                     );
-                                                    $resultsArray = [];
-                                                    $provider_percentage = 0;
-                                                    while (!$results->EOF) {
-                                                        $resultsArray[] = $results->fields['SERVICE_PROVIDER'] . ' (' . number_format($results->fields['SERVICE_PROVIDER_PERCENTAGE']) . '%)';
-                                                        $provider_percentage = $results->fields['SERVICE_PROVIDER_PERCENTAGE'];
-                                                        $results->MoveNext();
+                                                    while (!$fallback->EOF) {
+                                                        $sess = (float)$fallback->fields['NUMBER_OF_SESSION'];
+                                                        $code = $fallback->fields['SERVICE_CODE'];
+                                                        $serviceCode[] = ($code !== null && $code !== '' ? $code : 'SVC') . ': ' . number_format($sess, 2);
+                                                        $fallback->MoveNext();
                                                     }
+                                                }
+                                                if (empty($serviceCode)) {
+                                                    $serviceCode[] = '-';
+                                                }
 
-                                                    $provider_amount = ($sale_amount * $provider_percentage / 100);
-                                                    $total_sales_provider += $provider_amount;
-                                                ?>
-                                                    <tr>
-                                                        <td style="text-align: center"><?= date('m/d/Y', strtotime($row_active->fields['DATE'])) ?></td>
-                                                        <td style="text-align: center"><?= $row_active->fields['CLIENT'] ?></td>
-                                                        <td style="text-align: right">$<?= number_format($sale_amount, 2) ?></td>
-                                                        <td style="text-align: right">$<?= number_format($provider_amount, 2) ?></td>
-                                                        <td style="text-align: center">
-                                                            <?= ($enrollment_name . $ENROLLMENT_ID == null) ? $enrollment_name . $row_active->fields['MISC_ID'] : $enrollment_name . $ENROLLMENT_ID ?>
-                                                            <?php if ($enr_status == 'C' || $enr_status == 'CA') { ?>
-                                                                <br><small class="cancelled-text">(Cancelled - See Deductions)</small>
-                                                            <?php } elseif ($enr_status == 'CO') { ?>
-                                                                <br><small class="text-warning">(Completed)</small>
-                                                            <?php } else { ?>
-                                                                <br><small class="text-info">(Active)</small>
-                                                            <?php } ?>
-                                                        </td>
-                                                        <td style="text-align: center"><?= implode(', ', $serviceCode) ?></td>
-                                                        <td style="text-align: center"><?= empty($executive->fields['EXECUTIVE']) ? '' : $executive->fields['EXECUTIVE'] ?></td>
-                                                        <td style="text-align: center"><?= (isset($resultsArray[0]) && $resultsArray[0]) ? $resultsArray[0] : '' ?></td>
-                                                        <td style="text-align: center"><?= (isset($resultsArray[1]) && $resultsArray[1]) ? $resultsArray[1] : '' ?></td>
-                                                        <td style="text-align: center"><?= (isset($resultsArray[2]) && $resultsArray[2]) ? $resultsArray[2] : '' ?></td>
-                                                    </tr>
-                                                <?php $row_active->MoveNext();
-                                                } ?>
+                                                $executive = $db->Execute("SELECT CONCAT(FIRST_NAME, ' ', LAST_NAME) AS EXECUTIVE FROM DOA_USERS WHERE PK_USER = " . $row_active->fields['ENROLLMENT_BY_ID']);
 
-                                                <!-- Subtotal for Positive Sales -->
-                                                <tr class="total-row">
-                                                    <td colspan="2" style="text-align: right;">Gross Sales Subtotal:</td>
-                                                    <td style="text-align: right;">$<?= number_format($total_sales, 2) ?></td>
-                                                    <td style="text-align: right;">$<?= number_format($total_sales_provider, 2) ?></td>
-                                                    <td colspan="6"></td>
-                                                </tr>
-
-                                                <!-- ============================================== -->
-                                                <!-- SECTION 2: CANCELLATIONS / DEDUCTIONS         -->
-                                                <!-- ============================================== -->
+                                                // ---- SERVICE PROVIDERS (sum each teacher's share) ----
+                                                $results = $db_account->Execute(
+                                                    "SELECT 
+                                                        CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS SERVICE_PROVIDER, 
+                                                        SERVICE_PROVIDER_PERCENTAGE 
+                                                    FROM DOA_ENROLLMENT_SERVICE_PROVIDER 
+                                                    LEFT JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USERS.PK_USER = DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID 
+                                                    WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $row_active->fields['PK_ENROLLMENT_MASTER']
+                                                );
+                                                $resultsArray = [];
+                                                $provider_amount = 0;
+                                                while (!$results->EOF) {
+                                                    $pct = (float)$results->fields['SERVICE_PROVIDER_PERCENTAGE'];
+                                                    $resultsArray[] = $results->fields['SERVICE_PROVIDER'] . ' (' . number_format($pct) . '%)';
+                                                    $provider_amount += ($sale_amount * $pct / 100);
+                                                    $results->MoveNext();
+                                                }
+                                                $total_sales_provider += $provider_amount;
+                                            ?>
                                                 <tr>
-                                                    <td colspan="10" class="cancel-section-header">2. CANCELLATIONS & REFUNDS (Deductions)</td>
+                                                    <td style="text-align: center"><?= date('m/d/Y', strtotime($row_active->fields['DATE'])) ?></td>
+                                                    <td style="text-align: center"><?= $row_active->fields['CLIENT'] ?></td>
+                                                    <td style="text-align: right">$<?= number_format($sale_amount, 2) ?></td>
+                                                    <td style="text-align: right">$<?= number_format($provider_amount, 2) ?></td>
+                                                    <td style="text-align: center">
+                                                        <?= ($enrollment_name . $ENROLLMENT_ID == null) ? $enrollment_name . $row_active->fields['MISC_ID'] : $enrollment_name . $ENROLLMENT_ID ?>
+                                                        <?php if ($enr_status == 'C' || $enr_status == 'CA') { ?>
+                                                            <br><small class="cancelled-text">(Cancelled - See Deductions)</small>
+                                                        <?php } elseif ($enr_status == 'CO') { ?>
+                                                            <br><small class="text-warning">(Completed)</small>
+                                                        <?php } else { ?>
+                                                            <br><small class="text-info">(Active)</small>
+                                                        <?php } ?>
+                                                    </td>
+                                                    <td style="text-align: center"><?= implode(', ', $serviceCode) ?></td>
+                                                    <td style="text-align: center"><?= empty($executive->fields['EXECUTIVE']) ? '' : $executive->fields['EXECUTIVE'] ?></td>
+                                                    <td style="text-align: center"><?= (isset($resultsArray[0]) && $resultsArray[0]) ? $resultsArray[0] : '' ?></td>
+                                                    <td style="text-align: center"><?= (isset($resultsArray[1]) && $resultsArray[1]) ? $resultsArray[1] : '' ?></td>
+                                                    <td style="text-align: center"><?= (isset($resultsArray[2]) && $resultsArray[2]) ? $resultsArray[2] : '' ?></td>
                                                 </tr>
-                                                <?php
-                                                while (!$row_cancelled->EOF) {
-                                                    $enr_status = $row_cancelled->fields['STATUS'];
-                                                    $name = $row_cancelled->fields['ENROLLMENT_NAME'];
-                                                    $ENROLLMENT_ID = $row_cancelled->fields['ENROLLMENT_ID'];
-                                                    $enrollment_name = empty($name) ? "" : "$name - ";
+                                            <?php $row_active->MoveNext();
+                                            } ?>
 
-                                                    $original_sale = $row_cancelled->fields['ORIGINAL_SALE'];
-                                                    $cancelled_amount = $row_cancelled->fields['CANCELLED_AMOUNT'];
-                                                    $total_cancelled += $cancelled_amount;
+                                            <tr class="total-row">
+                                                <td colspan="2" style="text-align: right;">Gross Sales Subtotal:</td>
+                                                <td style="text-align: right;">$<?= number_format($total_sales, 2) ?></td>
+                                                <td style="text-align: right;">$<?= number_format($total_sales_provider, 2) ?></td>
+                                                <td colspan="6"></td>
+                                            </tr>
 
-                                                    $serviceCode = [];
-                                                    $serviceCodeData = $db_account->Execute(
-                                                        "SELECT 
-                                                            DOA_SERVICE_CODE.SERVICE_CODE, 
-                                                            DOA_ENROLLMENT_SERVICE.NUMBER_OF_SESSION, 
-                                                            DOA_ENROLLMENT_SERVICE.PRICE_PER_SESSION, 
-                                                            DOA_ENROLLMENT_CANCEL.ACTUAL_AMOUNT 
-                                                        FROM DOA_SERVICE_CODE 
-                                                        JOIN DOA_ENROLLMENT_SERVICE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE 
-                                                        JOIN DOA_ENROLLMENT_CANCEL ON DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_SERVICE = DOA_ENROLLMENT_CANCEL.PK_ENROLLMENT_SERVICE 
-                                                        WHERE DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = " . $row_cancelled->fields['PK_ENROLLMENT_MASTER']
+                                            <!-- SECTION 2: CANCELLATIONS -->
+                                            <tr>
+                                                <td colspan="10" class="cancel-section-header">2. CANCELLATIONS & REFUNDS (Deductions)</td>
+                                            </tr>
+                                            <?php
+                                            while (!$row_cancelled->EOF) {
+                                                $enr_status = $row_cancelled->fields['STATUS'];
+                                                $name = $row_cancelled->fields['ENROLLMENT_NAME'];
+                                                $ENROLLMENT_ID = $row_cancelled->fields['ENROLLMENT_ID'];
+                                                $enrollment_name = empty($name) ? "" : "$name - ";
+
+                                                $original_sale = $row_cancelled->fields['ORIGINAL_SALE'];
+                                                $cancelled_amount = $row_cancelled->fields['CANCELLED_AMOUNT'];
+                                                $total_cancelled += $cancelled_amount;
+
+                                                // ---- SERVICES (robust) ----
+                                                $serviceCode = [];
+                                                $serviceCodeData = $db_account->Execute(
+                                                    "SELECT 
+                                                        DOA_SERVICE_CODE.SERVICE_CODE, 
+                                                        DOA_ENROLLMENT_SERVICE.NUMBER_OF_SESSION, 
+                                                        DOA_ENROLLMENT_SERVICE.PRICE_PER_SESSION, 
+                                                        DOA_ENROLLMENT_CANCEL.ACTUAL_AMOUNT, 
+                                                        DOA_ENROLLMENT_CANCEL.CANCEL_AMOUNT 
+                                                    FROM DOA_SERVICE_CODE 
+                                                    JOIN DOA_ENROLLMENT_SERVICE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE 
+                                                    JOIN DOA_ENROLLMENT_CANCEL ON DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_SERVICE = DOA_ENROLLMENT_CANCEL.PK_ENROLLMENT_SERVICE 
+                                                    WHERE DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = " . $row_cancelled->fields['PK_ENROLLMENT_MASTER']
+                                                );
+                                                while (!$serviceCodeData->EOF) {
+                                                    $original_session = ($serviceCodeData->fields['PRICE_PER_SESSION'] > 0)
+                                                        ? ($serviceCodeData->fields['ACTUAL_AMOUNT'] / $serviceCodeData->fields['PRICE_PER_SESSION'])
+                                                        : 0;
+                                                    $remaining_session = (float)$serviceCodeData->fields['NUMBER_OF_SESSION'];
+                                                    $serviceCode[] = $serviceCodeData->fields['SERVICE_CODE'] . ': ' . number_format($remaining_session, 2) . ' / ' . number_format($original_session, 2);
+                                                    $serviceCodeData->MoveNext();
+                                                }
+                                                if (empty($serviceCode)) {
+                                                    $fallback = $db_account->Execute(
+                                                        "SELECT SC.SERVICE_CODE, ES.NUMBER_OF_SESSION
+                                                         FROM DOA_ENROLLMENT_SERVICE ES
+                                                         LEFT JOIN DOA_SERVICE_CODE SC ON SC.PK_SERVICE_CODE = ES.PK_SERVICE_CODE
+                                                         WHERE ES.PK_ENROLLMENT_MASTER = " . $row_cancelled->fields['PK_ENROLLMENT_MASTER']
                                                     );
-                                                    while (!$serviceCodeData->EOF) {
-                                                        $original_session = ($serviceCodeData->fields['PRICE_PER_SESSION'] > 0) ? ($serviceCodeData->fields['ACTUAL_AMOUNT'] / $serviceCodeData->fields['PRICE_PER_SESSION']) : 0;
-                                                        $remaining_session = $serviceCodeData->fields['NUMBER_OF_SESSION'];
-                                                        $serviceCode[] = $serviceCodeData->fields['SERVICE_CODE'] . ': ' . $remaining_session . ' / ' . number_format($original_session, 0);
-                                                        $serviceCodeData->MoveNext();
+                                                    while (!$fallback->EOF) {
+                                                        $sess = (float)$fallback->fields['NUMBER_OF_SESSION'];
+                                                        $code = $fallback->fields['SERVICE_CODE'];
+                                                        $serviceCode[] = ($code !== null && $code !== '' ? $code : 'SVC') . ': ' . number_format($sess, 2);
+                                                        $fallback->MoveNext();
                                                     }
+                                                }
+                                                if (empty($serviceCode)) {
+                                                    $serviceCode[] = '-';
+                                                }
 
-                                                    $executive = $db->Execute("SELECT CONCAT(FIRST_NAME, ' ', LAST_NAME) AS EXECUTIVE FROM DOA_USERS WHERE PK_USER = " . $row_cancelled->fields['ENROLLMENT_BY_ID']);
+                                                $executive = $db->Execute("SELECT CONCAT(FIRST_NAME, ' ', LAST_NAME) AS EXECUTIVE FROM DOA_USERS WHERE PK_USER = " . $row_cancelled->fields['ENROLLMENT_BY_ID']);
 
-                                                    $results = $db_account->Execute(
-                                                        "SELECT 
-                                                            CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS SERVICE_PROVIDER, 
-                                                            SERVICE_PROVIDER_PERCENTAGE 
-                                                        FROM DOA_ENROLLMENT_SERVICE_PROVIDER 
-                                                        LEFT JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USERS.PK_USER = DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID 
-                                                        WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $row_cancelled->fields['PK_ENROLLMENT_MASTER']
-                                                    );
-                                                    $resultsArray = [];
-                                                    $provider_percentage = 0;
-                                                    while (!$results->EOF) {
-                                                        $resultsArray[] = $results->fields['SERVICE_PROVIDER'] . ' (' . number_format($results->fields['SERVICE_PROVIDER_PERCENTAGE']) . '%)';
-                                                        $provider_percentage = $results->fields['SERVICE_PROVIDER_PERCENTAGE'];
-                                                        $results->MoveNext();
-                                                    }
-
-                                                    $provider_cancel_amount = ($cancelled_amount * $provider_percentage / 100);
-                                                    $total_cancelled_provider += $provider_cancel_amount;
-                                                ?>
-                                                    <tr class="cancelled-row">
-                                                        <td style="text-align: center; color: #dc3545;"><?= date('m/d/Y', strtotime($row_cancelled->fields['DATE'])) ?></td>
-                                                        <td style="text-align: center; color: #dc3545;"><?= $row_cancelled->fields['CLIENT'] ?></td>
-                                                        <td style="text-align: right; color: #dc3545;">
-                                                            -$<?= number_format($cancelled_amount, 2) ?>
-                                                            <br><small style="color:#6c757d;" title="Original Enrollment Amount">(Orig: $<?= number_format($original_sale, 2) ?>)</small>
-                                                        </td>
-                                                        <td style="text-align: right; color: #dc3545;">
-                                                            -$<?= number_format($provider_cancel_amount, 2) ?>
-                                                        </td>
-                                                        <td style="text-align: center; color: #dc3545;">
-                                                            <?= ($enrollment_name . $ENROLLMENT_ID == null) ? $enrollment_name . $row_cancelled->fields['MISC_ID'] : $enrollment_name . $ENROLLMENT_ID ?>
-                                                            <br><small class="text-danger">(Cancelled)</small>
-                                                        </td>
-                                                        <td style="text-align: center; color: #dc3545;"><?= implode(', ', $serviceCode) ?></td>
-                                                        <td style="text-align: center; color: #dc3545;"><?= empty($executive->fields['EXECUTIVE']) ? '' : $executive->fields['EXECUTIVE'] ?></td>
-                                                        <td style="text-align: center; color: #dc3545;"><?= (isset($resultsArray[0]) && $resultsArray[0]) ? $resultsArray[0] : '' ?></td>
-                                                        <td style="text-align: center; color: #dc3545;"><?= (isset($resultsArray[1]) && $resultsArray[1]) ? $resultsArray[1] : '' ?></td>
-                                                        <td style="text-align: center; color: #dc3545;"><?= (isset($resultsArray[2]) && $resultsArray[2]) ? $resultsArray[2] : '' ?></td>
-                                                    </tr>
-                                                <?php $row_cancelled->MoveNext();
-                                                } ?>
-
-                                                <!-- Subtotal for Cancellations -->
-                                                <tr class="total-row">
-                                                    <td colspan="2" style="text-align: right;">Total Cancellations:</td>
-                                                    <td style="text-align: right; color: #dc3545;">-$<?= number_format($total_cancelled, 2) ?></td>
-                                                    <td style="text-align: right; color: #dc3545;">-$<?= number_format($total_cancelled_provider, 2) ?></td>
-                                                    <td colspan="6"></td>
+                                                // ---- SERVICE PROVIDERS (sum each teacher's share) ----
+                                                $results = $db_account->Execute(
+                                                    "SELECT 
+                                                        CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS SERVICE_PROVIDER, 
+                                                        SERVICE_PROVIDER_PERCENTAGE 
+                                                    FROM DOA_ENROLLMENT_SERVICE_PROVIDER 
+                                                    LEFT JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USERS.PK_USER = DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID 
+                                                    WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $row_cancelled->fields['PK_ENROLLMENT_MASTER']
+                                                );
+                                                $resultsArray = [];
+                                                $provider_cancel_amount = 0;
+                                                while (!$results->EOF) {
+                                                    $pct = (float)$results->fields['SERVICE_PROVIDER_PERCENTAGE'];
+                                                    $resultsArray[] = $results->fields['SERVICE_PROVIDER'] . ' (' . number_format($pct) . '%)';
+                                                    $provider_cancel_amount += ($cancelled_amount * $pct / 100);
+                                                    $results->MoveNext();
+                                                }
+                                                $total_cancelled_provider += $provider_cancel_amount;
+                                            ?>
+                                                <tr class="cancelled-row">
+                                                    <td style="text-align: center; color: #dc3545;"><?= date('m/d/Y', strtotime($row_cancelled->fields['DATE'])) ?></td>
+                                                    <td style="text-align: center; color: #dc3545;"><?= $row_cancelled->fields['CLIENT'] ?></td>
+                                                    <td style="text-align: right; color: #dc3545;">
+                                                        -$<?= number_format($cancelled_amount, 2) ?>
+                                                        <br><small style="color:#6c757d;" title="Original Enrollment Amount">(Orig: $<?= number_format($original_sale, 2) ?>)</small>
+                                                    </td>
+                                                    <td style="text-align: right; color: #dc3545;">
+                                                        -$<?= number_format($provider_cancel_amount, 2) ?>
+                                                    </td>
+                                                    <td style="text-align: center; color: #dc3545;">
+                                                        <?= ($enrollment_name . $ENROLLMENT_ID == null) ? $enrollment_name . $row_cancelled->fields['MISC_ID'] : $enrollment_name . $ENROLLMENT_ID ?>
+                                                        <br><small class="text-danger">(Cancelled)</small>
+                                                    </td>
+                                                    <td style="text-align: center; color: #dc3545;"><?= implode(', ', $serviceCode) ?></td>
+                                                    <td style="text-align: center; color: #dc3545;"><?= empty($executive->fields['EXECUTIVE']) ? '' : $executive->fields['EXECUTIVE'] ?></td>
+                                                    <td style="text-align: center; color: #dc3545;"><?= (isset($resultsArray[0]) && $resultsArray[0]) ? $resultsArray[0] : '' ?></td>
+                                                    <td style="text-align: center; color: #dc3545;"><?= (isset($resultsArray[1]) && $resultsArray[1]) ? $resultsArray[1] : '' ?></td>
+                                                    <td style="text-align: center; color: #dc3545;"><?= (isset($resultsArray[2]) && $resultsArray[2]) ? $resultsArray[2] : '' ?></td>
                                                 </tr>
+                                            <?php $row_cancelled->MoveNext();
+                                            } ?>
 
-                                                <!-- ============================================== -->
-                                                <!-- SECTION 3: FINAL NET TOTALS                    -->
-                                                <!-- ============================================== -->
-                                                <tr class="net-total-row">
-                                                    <td colspan="2" style="text-align: right; font-size: 16px;">NET TOTALS:</td>
-                                                    <td style="text-align: right; color: #0f5132; font-size: 16px;">$<?= number_format($total_sales - $total_cancelled, 2) ?></td>
-                                                    <td style="text-align: right; color: #0f5132; font-size: 16px;">$<?= number_format($total_sales_provider - $total_cancelled_provider, 2) ?></td>
-                                                    <td colspan="6"></td>
-                                                </tr>
+                                            <tr class="total-row">
+                                                <td colspan="2" style="text-align: right;">Total Cancellations:</td>
+                                                <td style="text-align: right; color: #dc3545;">-$<?= number_format($total_cancelled, 2) ?></td>
+                                                <td style="text-align: right; color: #dc3545;">-$<?= number_format($total_cancelled_provider, 2) ?></td>
+                                                <td colspan="6"></td>
+                                            </tr>
 
-                                            </tbody>
-                                        </table>
-                                    </div>
+                                            <!-- SECTION 3: FINAL NET TOTALS -->
+                                            <tr class="net-total-row">
+                                                <td colspan="2" style="text-align: right; font-size: 16px;">NET TOTALS:</td>
+                                                <td style="text-align: right; color: #0f5132; font-size: 16px;">$<?= number_format($total_sales - $total_cancelled, 2) ?></td>
+                                                <td style="text-align: right; color: #0f5132; font-size: 16px;">$<?= number_format($total_sales_provider - $total_cancelled_provider, 2) ?></td>
+                                                <td colspan="6"></td>
+                                            </tr>
+
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
                         </div>
                     </div>
-                <?php } ?>
+                </div>
             </div>
         </div>
     </div>
