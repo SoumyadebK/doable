@@ -90,7 +90,8 @@ $PAYMENT_QUERY = "SELECT
                     DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_TYPE,
                     DOA_ENROLLMENT_MASTER.CUSTOMER_ENROLLMENT_NUMBER,
                     DOA_ENROLLMENT_MASTER.PK_LOCATION,
-                    DOA_ENROLLMENT_MASTER.PK_PACKAGE
+                    DOA_ENROLLMENT_MASTER.PK_PACKAGE,
+                    DOA_ENROLLMENT_BILLING.SALES_TAX_PERCENT
 
                 FROM DOA_ENROLLMENT_PAYMENT
 
@@ -99,6 +100,9 @@ $PAYMENT_QUERY = "SELECT
 
                 LEFT JOIN DOA_ENROLLMENT_MASTER
                     ON DOA_ENROLLMENT_PAYMENT.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER
+
+                LEFT JOIN DOA_ENROLLMENT_BILLING
+                    ON DOA_ENROLLMENT_PAYMENT.PK_ENROLLMENT_BILLING = DOA_ENROLLMENT_BILLING.PK_ENROLLMENT_BILLING
 
                 LEFT JOIN $master_database.DOA_USERS AS CLOSER
                     ON DOA_ENROLLMENT_MASTER.ENROLLMENT_BY_ID = CLOSER.PK_USER
@@ -148,7 +152,8 @@ $PAYMENT_QUERY = "SELECT
                     '' AS PK_ENROLLMENT_TYPE,
                     '' AS CUSTOMER_ENROLLMENT_NUMBER,
                     NULL AS PK_LOCATION,
-                    NULL AS PK_PACKAGE
+                    NULL AS PK_PACKAGE,
+                    0 AS SALES_TAX_PERCENT
 
                 FROM DOA_ENROLLMENT_PAYMENT
 
@@ -770,6 +775,10 @@ if (!empty($_GET['generate_pdf']) || !empty($_GET['generate_excel'])) {
                                                 $TOTAL_AMOUNT_PAID = 0;
                                                 $LOCATION_TOTAL = [];
 
+                                                $REGULAR_TOTAL_TAX = 0;
+                                                $SUNDRY_TOTAL_TAX = 0;
+                                                $MISC_TOTAL_TAX = 0;
+
                                                 $TOTAL_AMOUNT_PAID_DAILY = 0;
                                                 $REGULAR_TOTAL_DAILY = 0;
                                                 $SUNDRY_TOTAL_DAILY = 0;
@@ -785,10 +794,17 @@ if (!empty($_GET['generate_pdf']) || !empty($_GET['generate_excel'])) {
                                                     $REGULAR_AMOUNT = 0;
                                                     $SUNDRY_AMOUNT = 0;
                                                     $MISC_AMOUNT = 0;
+
+                                                    $REGULAR_TAX = 0;
+                                                    $SUNDRY_TAX = 0;
+                                                    $MISC_TAX = 0;
+
                                                     $teacher_data = $db_account->Execute("SELECT GROUP_CONCAT(DISTINCT(CONCAT(TEACHER.FIRST_NAME, ' ', TEACHER.LAST_NAME)) SEPARATOR ', ') AS TEACHER_NAME FROM DOA_ENROLLMENT_SERVICE_PROVIDER LEFT JOIN $master_database.DOA_USERS AS TEACHER ON DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID = TEACHER.PK_USER WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $payment_data->fields['PK_ENROLLMENT_MASTER']);
                                                     $enrollment_service_data = $db_account->Execute("SELECT SUM(`FINAL_AMOUNT`) AS TOTAL_AMOUNT, DOA_SERVICE_MASTER.PK_SERVICE_CLASS FROM `DOA_ENROLLMENT_SERVICE` LEFT JOIN DOA_SERVICE_MASTER ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_MASTER = DOA_SERVICE_MASTER.PK_SERVICE_MASTER WHERE DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = " . $payment_data->fields['PK_ENROLLMENT_MASTER'] . " GROUP BY PK_ENROLLMENT_MASTER");
                                                     $TOTAL_AMOUNT = ($enrollment_service_data->RecordCount() > 0) ? $enrollment_service_data->fields['TOTAL_AMOUNT'] : 0;
                                                     $SERVICE_CLASS = ($enrollment_service_data->RecordCount() > 0) ? $enrollment_service_data->fields['PK_SERVICE_CLASS'] : '';
+
+                                                    $SALES_TAX_PERCENT = $payment_data->fields['SALES_TAX_PERCENT'];
 
                                                     $AMOUNT_PAID = $payment_data->fields['AMOUNT'];
                                                     $TOTAL_AMOUNT_PAID += $AMOUNT_PAID;
@@ -829,9 +845,19 @@ if (!empty($_GET['generate_pdf']) || !empty($_GET['generate_excel'])) {
                                                         $MISC_AMOUNT = $AMOUNT_PAID - $SUNDRY_AMOUNT;
                                                     }
 
+                                                    if ($SALES_TAX_PERCENT > 0) {
+                                                        $REGULAR_TAX = $REGULAR_AMOUNT - ($REGULAR_AMOUNT / (1 + ($SALES_TAX_PERCENT / 100)));
+                                                        $SUNDRY_TAX = $SUNDRY_AMOUNT - ($SUNDRY_AMOUNT / (1 + ($SALES_TAX_PERCENT / 100)));
+                                                        $MISC_TAX = $MISC_AMOUNT - ($MISC_AMOUNT / (1 + ($SALES_TAX_PERCENT / 100)));
+                                                    }
+
                                                     $REGULAR_TOTAL += $REGULAR_AMOUNT;
                                                     $SUNDRY_TOTAL += $SUNDRY_AMOUNT;
                                                     $MISC_TOTAL += $MISC_AMOUNT;
+
+                                                    $REGULAR_TOTAL_TAX += $REGULAR_TAX;
+                                                    $SUNDRY_TOTAL_TAX += $SUNDRY_TAX;
+                                                    $MISC_TOTAL_TAX += $MISC_TAX;
 
                                                     $REGULAR_TOTAL_DAILY += $REGULAR_AMOUNT;
                                                     $SUNDRY_TOTAL_DAILY += $SUNDRY_AMOUNT;
@@ -1052,6 +1078,19 @@ if (!empty($_GET['generate_pdf']) || !empty($_GET['generate_excel'])) {
                                                     <td style="width:10%; text-align: center;"><?= '$' . number_format($SUNDRY_TOTAL, 2) ?></td>
                                                     <td style="width:5%; text-align: center;">=</td>
                                                     <td style="width:10%; text-align: center;"><?= '$' . number_format($TOTAL_RS_FEE + $MISC_TOTAL + $SUNDRY_TOTAL, 2) ?></td>
+                                                </tr>
+                                                <tr>
+                                                    <td style="width:10%; text-align: center; font-weight: bold;">Total Tax</td>
+                                                    <td style="width:10%; text-align: center;"><?= '$' . number_format($REGULAR_TOTAL_TAX, 2) ?></td>
+                                                    <td style="width:10%; text-align: center;"><?= '$' . number_format($SUNDRY_TOTAL_TAX, 2) ?></td>
+                                                    <td style="width:10%; text-align: center;"><?= '$' . number_format($MISC_TOTAL_TAX, 2) ?></td>
+                                                    <td style="width:10%; text-align: center;">$0.00</td>
+                                                    <td style="width:5%; text-align: center;">=</td>
+                                                    <td style="width:10%; text-align: center;"><?= '$' . number_format($REGULAR_TOTAL_TAX + $MISC_TOTAL_TAX, 2) ?></td>
+                                                    <td style="width:5%; text-align: center;">+</td>
+                                                    <td style="width:10%; text-align: center;"><?= '$' . number_format($SUNDRY_TOTAL_TAX, 2) ?></td>
+                                                    <td style="width:5%; text-align: center;">=</td>
+                                                    <td style="width:10%; text-align: center;"><?= '$' . number_format($REGULAR_TOTAL_TAX + $SUNDRY_TOTAL_TAX + $MISC_TOTAL_TAX, 2) ?></td>
                                                 </tr>
                                                 <tr>
                                                     <td style="width:10%; text-align: center; font-weight: bold">Total refunds/credits</td>
