@@ -63,7 +63,7 @@ $APPEAR_IN_CALENDAR = 0;
 $selected_roles = array(0);
 //end
 if (!empty($_GET['id'])) {
-    $res = $db->Execute("SELECT * FROM DOA_USERS WHERE PK_USER = '$_GET[id]'");
+    $res = $db->Execute("SELECT * FROM DOA_USERS WHERE PK_USER = '$_GET[id]' AND PK_ACCOUNT_MASTER = $PK_ACCOUNT_MASTER");
     if ($res->RecordCount() == 0) {
         header("location:all_users.php");
         exit;
