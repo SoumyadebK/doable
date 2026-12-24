@@ -700,28 +700,67 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                 <input type="hidden" id="IS_SELECTED" value="0">
                 <input type="text" id="CHOOSE_DATE" name="CHOOSE_DATE" class="chip date-chip m-r-15 datepicker-normal-calendar" placeholder="Choose Date" value="<?= !empty($_GET['date']) ? date('l, M d, Y', strtotime($_GET['date'])) : date('l, M d, Y') ?>" style="min-width: 240px;">
 
-                <div class="chip m-r-15" style="height: 37px;">
+                <?php
+                $row = $db->Execute("SELECT DISTINCT DOA_USERS.PK_USER, DOA_USERS.FIRST_NAME, DOA_USERS.LAST_NAME, DOA_USERS.DISPLAY_ORDER FROM DOA_USERS INNER JOIN DOA_USER_LOCATION ON DOA_USERS.PK_USER = DOA_USER_LOCATION.PK_USER WHERE DOA_USERS.APPEAR_IN_CALENDAR = 1 AND DOA_USERS.ACTIVE = 1 AND DOA_USER_LOCATION.PK_LOCATION IN (" . $DEFAULT_LOCATION_ID . ") AND DOA_USERS.PK_ACCOUNT_MASTER = " . (int)$_SESSION['PK_ACCOUNT_MASTER'] . " ORDER BY DOA_USERS.DISPLAY_ORDER ASC");
+
+                $selected_ids = !empty($service_providers) ? array_map('intval', explode(',', $service_providers)) : [];
+
+                $providers = [];
+                while (!$row->EOF) {
+                    $providers[] = $row->fields;
+                    $row->MoveNext();
+                }
+
+                // Only the selected providers
+                $avatar_list = array_values(array_filter($providers, function ($p) use ($selected_ids) {
+                    return in_array((int)$p['PK_USER'], $selected_ids, true);
+                }));
+
+                // Nothing selected: show everyone
+                if (empty($avatar_list)) {
+                    $avatar_list = $providers;
+                }
+
+                $max_avatars = 6;
+                $more_count = count($avatar_list) - $max_avatars;
+                $avatar_classes = ['a-ce', 'a-rc', 'a-mc', 'a-pe'];
+                ?>
+                <div class="chip m-r-15 provider-chip" style="height: 37px; cursor: pointer;">
                     <div class="staff-avatars">
-                        <div class="staff-avatar a-ce">CE</div>
-                        <div class="staff-avatar a-rc">RC</div>
-                        <div class="staff-avatar a-mc">MC</div>
-                        <div class="staff-avatar a-pe">PE</div>
-                        <div class="staff-avatar a-pe">PE</div>
-                        <div class="staff-avatar a-pe">PE</div>
-                        <div class="staff-avatar a-more">+2</div>
+                        <?php foreach (array_slice($avatar_list, 0, $max_avatars) as $p) {
+                            $initials = mb_strtoupper(mb_substr(trim($p['FIRST_NAME']), 0, 1) . mb_substr(trim($p['LAST_NAME']), 0, 1));
+                            $class = $avatar_classes[$p['PK_USER'] % count($avatar_classes)];
+                            $name = $p['FIRST_NAME'] . ' ' . $p['LAST_NAME'];
+                            $name_color = getProfileBadge($name);
+                        ?>
+                            <div class="staff-avatar" style="background-color: <?= $name_color['color'] ?>;" title="<?= htmlspecialchars($name) ?>"><?= htmlspecialchars($initials) ?></div>
+                        <?php } ?>
+
+                        <?php if ($more_count > 0) { ?>
+                            <div class="staff-avatar a-more">+<?= $more_count ?></div>
+                        <?php } ?>
                     </div>
 
                     <select class="SERVICE_PROVIDER_ID multi_sumo_select" name="SERVICE_PROVIDER_ID[]" id="SERVICE_PROVIDER_ID" onchange="$('#search_form').submit();" style="border:none;" multiple>
-                        <?php
-                        $row = $db->Execute("SELECT DISTINCT DOA_USERS.PK_USER, CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS NAME, DOA_USERS.DISPLAY_ORDER FROM DOA_USERS INNER JOIN DOA_USER_LOCATION ON DOA_USERS.PK_USER = DOA_USER_LOCATION.PK_USER WHERE DOA_USERS.APPEAR_IN_CALENDAR = 1 AND DOA_USERS.ACTIVE = 1 AND DOA_USER_LOCATION.PK_LOCATION IN (" . $DEFAULT_LOCATION_ID . ") AND DOA_USERS.PK_ACCOUNT_MASTER = " . $_SESSION['PK_ACCOUNT_MASTER'] . " ORDER BY DOA_USERS.DISPLAY_ORDER ASC");
-                        while (!$row->EOF) { ?>
-                            <option value="<?= $row->fields['PK_USER'] ?>" <?= (!empty($service_providers) && in_array($row->fields['PK_USER'], explode(',', $service_providers))) ? "selected" : "" ?>><?= $row->fields['NAME'] ?></option>
-                        <?php $row->MoveNext();
-                        } ?>
+                        <?php foreach ($providers as $p) {
+                            $initials = mb_strtoupper(mb_substr(trim($p['FIRST_NAME']), 0, 1) . mb_substr(trim($p['LAST_NAME']), 0, 1));
+                            $class = $avatar_classes[$p['PK_USER'] % count($avatar_classes)];
+                            $name = $p['FIRST_NAME'] . ' ' . $p['LAST_NAME'];
+                            $name_color = getProfileBadge($name);
+                        ?>
+                            <option value="<?= $p['PK_USER'] ?>"
+                                data-initials="<?= htmlspecialchars($initials) ?>"
+                                data-class="<?= $class ?>"
+                                data-color="<?= $name_color['color'] ?>"
+                                <?= in_array((int)$p['PK_USER'], $selected_ids, true) ? 'selected' : '' ?>><?= htmlspecialchars($p['FIRST_NAME'] . ' ' . $p['LAST_NAME']) ?></option>
+                        <?php } ?>
                     </select>
                 </div>
 
-                <span class="staff-avatar-me a-pe m-r-15">RM</span>
+                <?php $profile = getProfileBadge($_SESSION['FIRST_NAME'] . ' ' . $_SESSION['LAST_NAME']);  ?>
+                <span class="staff-avatar-me a-pe m-r-15" style="background-color: <?= $profile['color'] ?>;">
+                    <?= $profile['initials'] ?>
+                </span>
 
                 <select class="chip m-r-15" name="STATUS_CODE" id="STATUS_CODE" onchange="$('#search_form').submit();" style="height: 37px; min-width: 150px;">
                     <option value="">Select Status</option>
@@ -3045,6 +3084,69 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                     });
                 }
             });
+        });
+    </script>
+
+    <script>
+        $(function() {
+            var $select = $('#SERVICE_PROVIDER_ID');
+            var $chip = $select.closest('.provider-chip');
+            var $avatars = $chip.find('.staff-avatars');
+            var maxAvatars = 6;
+
+            function renderAvatars() {
+                var $list = $select.find('option:selected');
+
+                // Nothing selected: show everyone
+                if ($list.length === 0) {
+                    $list = $select.find('option');
+                }
+
+                $avatars.empty();
+
+                $list.slice(0, maxAvatars).each(function() {
+                    var $option = $(this);
+                    $('<div>', {
+                        'class': 'staff-avatar',
+                        title: $option.text(),
+                        text: $option.attr('data-initials'),
+                        style: 'background-color: ' + $option.attr('data-color')
+                    }).appendTo($avatars);
+                });
+
+                if ($list.length > maxAvatars) {
+                    $('<div>', {
+                        'class': 'staff-avatar a-more',
+                        text: '+' + ($list.length - maxAvatars)
+                    }).appendTo($avatars);
+                }
+            }
+
+            $select.on('change', renderAvatars);
+
+            // Open or close the dropdown from anywhere on the chip
+            $chip.on('click', function(e) {
+                // SumoSelect already handles clicks on itself
+                if ($(e.target).closest('.SumoSelect').length) return;
+
+                e.stopPropagation();
+                var sumo = $select[0].sumo;
+
+                if ($select.closest('.SumoSelect').hasClass('open')) {
+                    sumo.hideOpts();
+                } else {
+                    sumo.showOpts();
+                }
+            });
+        });
+
+
+        var initialValue = String($select.val() || '');
+
+        $select.on('sumo:closed', function() {
+            if (String($select.val() || '') !== initialValue) {
+                $('#search_form').submit();
+            }
         });
     </script>
 
