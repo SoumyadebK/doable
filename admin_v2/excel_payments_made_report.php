@@ -12,7 +12,6 @@ include('../global/excel/Classes/PHPExcel/IOFactory.php');
 $title = "PAYMENTS MADE REPORT";
 $week_number = $from_date = $to_date = '';
 
-// Accept any casing from GET or SESSION
 $week_number = $_GET['week_number'] ?? $_GET['WEEK_NUMBER'] ?? $_SESSION['week_number'] ?? '';
 $start_raw   = $_GET['start_date']  ?? $_GET['START_DATE']  ?? $_SESSION['start_date']  ?? '';
 $end_raw     = $_GET['end_date']    ?? $_GET['END_DATE']    ?? $_SESSION['end_date']    ?? '';
@@ -121,7 +120,7 @@ $objPHPExcel->getActiveSheet()->getStyle("A3:{$lastCol}3")->applyFromArray($styl
 
 $row = 4;
 
-// ---------- QUERIES (identical to View) ----------
+// ---------- QUERIES ----------
 $all_payments = $db_account->Execute("SELECT
     DOA_ENROLLMENT_MASTER.PK_LOCATION,
     DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER,
@@ -164,11 +163,17 @@ $gift_payments = $db_account->Execute("SELECT
     DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE,
     DOA_ENROLLMENT_PAYMENT.RECEIPT_NUMBER,
     DOA_ENROLLMENT_PAYMENT.IS_REFUNDED,
+    DOA_ENROLLMENT_PAYMENT.PK_LOCATION,
     DOA_PAYMENT_TYPE.PAYMENT_TYPE AS PAYMENT_TYPE_NAME,
-    NULL AS PK_LOCATION, NULL AS ENROLLMENT_NAME, NULL AS ENROLLMENT_ID,
+    DOA_GIFT_CERTIFICATE_MASTER.SENDER,
+    DOA_GIFT_CERTIFICATE_MASTER.RECIPIENT,
+    DOA_GIFT_CERTIFICATE_MASTER.LAST_NAME,
+    DOA_GIFT_CERTIFICATE_MASTER.UNIQUE_ID,
+    NULL AS ENROLLMENT_NAME, NULL AS ENROLLMENT_ID,
     NULL AS MISC_ID, NULL AS ENROLLMENT_DATE, NULL AS ENROLLMENT_TYPE,
     NULL AS TOTAL_AMOUNT, NULL AS ENROLLMENT_BY_ID, NULL AS PK_USER_MASTER,
-    NULL AS CLIENT, 0 AS TIP_AMOUNT, 0 AS SALES_TAX, 0 AS SALES_TAX_PERCENT
+    NULL AS CLIENT, 0 AS TIP_AMOUNT, 0 AS SALES_TAX, 0 AS SALES_TAX_PERCENT,
+    NULL AS MEMO
 FROM DOA_ENROLLMENT_PAYMENT
 INNER JOIN {$master_database}.DOA_PAYMENT_TYPE AS DOA_PAYMENT_TYPE
     ON DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE = DOA_PAYMENT_TYPE.PK_PAYMENT_TYPE
@@ -229,7 +234,7 @@ function writeRow($sheet, &$row, $data, $isRefund, $lastCol, $styleArray)
     $row++;
 }
 
-// ---- Wallet payments (View prints: tax cell = $0.00 when has_any_tax) ----
+// ---- Wallet payments ----
 while (!$wallet_payments->EOF) {
     if ($wallet_payments->fields['BALANCE_LEFT'] > 0) {
         $r = [
@@ -259,9 +264,17 @@ while (!$wallet_payments->EOF) {
     $wallet_payments->MoveNext();
 }
 
-// ---- Regular payments (exact View logic) ----
+// ---- Regular payments ----
 foreach ($regular_payments as $payment) {
     $is_gift_certificate = ($payment['TYPE'] == 'Gift Certificate' || $payment['TYPE'] == 'Refund Gift Certificate');
+
+    // Gift certificate buyer / receiver / code
+    if ($is_gift_certificate) {
+        $gift_buyer    = trim($payment['SENDER'] ?? '');
+        $gift_receiver = trim(($payment['RECIPIENT'] ?? '') . ' ' . ($payment['LAST_NAME'] ?? ''));
+        $gift_code     = trim($payment['UNIQUE_ID'] ?? '');
+        $gift_memo     = ($gift_receiver !== '' ? 'To: ' . $gift_receiver : '') . ($gift_code !== '' ? ' | Code: ' . $gift_code : '');
+    }
 
     $closer = '';
     if (!$is_gift_certificate && !empty($payment['ENROLLMENT_BY_ID'])) {
@@ -291,35 +304,32 @@ foreach ($regular_payments as $payment) {
 
     $tip_amount = $payment['TIP_AMOUNT'] ?? 0;
 
-    // ---- View logic: Payment Amount = AMOUNT (tip NOT added) ----
     $total_payment = $payment['AMOUNT'];
     $total_amount += $payment['AMOUNT'];
     $total_tips   += $tip_amount;
 
-    // ---- View logic: Sales Tax cell = SALES_TAX . '(' . SALES_TAX_PERCENT . '%)' ----
     $sales_tax_val     = $payment['SALES_TAX'] ?? 0;
     $sales_tax_percent = $payment['SALES_TAX_PERCENT'] ?? 0;
     $tax_display       = $sales_tax_val . '(' . number_format($sales_tax_percent, 2) . '%)';
     $total_tax_db     += $sales_tax_val;
 
-    // ---- View logic: pre-tax calculations ----
     $pre_tax_payment = $payment['AMOUNT'] - $sales_tax_val - $tip_amount;
     $pre_tax_cost    = !empty($payment['TOTAL_AMOUNT']) ? $payment['TOTAL_AMOUNT'] - $sales_tax_val : 0;
 
     $card_type = in_array($payment['PAYMENT_TYPE'], ['Credit Card', 'Visa', 'Master Card', 'American Express', 'Card', 'Card On File'])
         ? $payment['PAYMENT_TYPE'] : '';
 
-    // Payment title logic (exact View)
     if ($is_gift_certificate) {
         $payment_type = 'Gift Certificate';
-        $enrollment_name = '';
+        $enrollment_name = $gift_receiver !== '' ? $gift_receiver : '';
         $ENROLLMENT_ID = '';
         $MISC_ID = '';
-        $client_name = '';
+        $client_name = $gift_buyer;
         $total_amount_display = '';
         $enrollment_date_display = '';
         $enrollment_type_display = '';
         $enrollment_balance_display = '';
+        $memo_display = $gift_memo;
     } else {
         $pi = json_decode($payment['PAYMENT_INFO']);
         if ($payment['TYPE'] == 'Move') {
@@ -341,11 +351,12 @@ foreach ($regular_payments as $payment) {
 
         $nm = $payment['ENROLLMENT_NAME'] ?? '';
         $enrollment_name = $nm ? $nm . ' - ' : '';
+        $memo_display = $payment['MEMO'] ?? '';
     }
 
-    $enrollment_col = ($enrollment_name . $ENROLLMENT_ID == null)
-        ? $enrollment_name . $MISC_ID
-        : $enrollment_name . $ENROLLMENT_ID;
+    $enrollment_col = $is_gift_certificate
+        ? $enrollment_name
+        : (($enrollment_name . $ENROLLMENT_ID == null) ? $enrollment_name . $MISC_ID : $enrollment_name . $ENROLLMENT_ID);
 
     $r = [
         date('m/d/Y', strtotime($payment['PAYMENT_DATE'])),
@@ -358,7 +369,7 @@ foreach ($regular_payments as $payment) {
     $r[] = $payment['PAYMENT_TYPE'];
     $r[] = $card_type;
     $r[] = $payment['RECEIPT_NUMBER'];
-    $r[] = $payment['MEMO'] ?? '';
+    $r[] = $memo_display;
     $r[] = $client_name;
     $r[] = $enrollment_col;
     $r[] = $enrollment_date_display;
@@ -373,9 +384,16 @@ foreach ($regular_payments as $payment) {
     writeRow($objPHPExcel->getActiveSheet(), $row, $r, false, $lastCol, $styleArray);
 }
 
-// ---- Refunds (exact View logic) ----
+// ---- Refunds ----
 foreach ($refund_payments as $refund) {
     $is_gift_refund = ($refund['TYPE'] == 'Refund Gift Certificate');
+
+    if ($is_gift_refund) {
+        $gift_buyer    = trim($refund['SENDER'] ?? '');
+        $gift_receiver = trim(($refund['RECIPIENT'] ?? '') . ' ' . ($refund['LAST_NAME'] ?? ''));
+        $gift_code     = trim($refund['UNIQUE_ID'] ?? '');
+        $gift_memo     = ($gift_receiver !== '' ? 'To: ' . $gift_receiver : '') . ($gift_code !== '' ? ' | Code: ' . $gift_code : '');
+    }
 
     $total_refund += $refund['AMOUNT'];
     $refund_tip    = $refund['TIP_AMOUNT'] ?? 0;
@@ -408,7 +426,6 @@ foreach ($refund_payments as $refund) {
         $teachers = $processed_teachers[$key];
     }
 
-    // Refund tax = dynamic (same as View)
     $refund_tax = 0;
     $refund_tax_display = '$0.00';
     $refund_location = $refund['PK_LOCATION'] ?? '';
@@ -430,14 +447,15 @@ foreach ($refund_payments as $refund) {
 
     if ($is_gift_refund) {
         $refund_payment_type = 'Gift Certificate Refund';
-        $enrollment_name = '';
+        $enrollment_name = $gift_receiver !== '' ? $gift_receiver : '';
         $ENROLLMENT_ID = '';
         $MISC_ID = '';
-        $client_name = '';
+        $client_name = $gift_buyer;
         $total_amount_display = '';
         $enrollment_date_display = '';
         $enrollment_type_display = '';
         $enrollment_balance_display = '';
+        $memo_display = $gift_memo;
     } else {
         $pi = json_decode($refund['PAYMENT_INFO']);
         if ($refund['PK_PAYMENT_TYPE'] == '2') {
@@ -457,11 +475,12 @@ foreach ($refund_payments as $refund) {
 
         $nm = $refund['ENROLLMENT_NAME'] ?? '';
         $enrollment_name = $nm ? $nm . ' - ' : '';
+        $memo_display = $refund['MEMO'] ?? '';
     }
 
-    $enrollment_col = ($enrollment_name . $ENROLLMENT_ID == null)
-        ? $enrollment_name . $MISC_ID
-        : $enrollment_name . $ENROLLMENT_ID;
+    $enrollment_col = $is_gift_refund
+        ? $enrollment_name
+        : (($enrollment_name . $ENROLLMENT_ID == null) ? $enrollment_name . $MISC_ID : $enrollment_name . $ENROLLMENT_ID);
 
     $title_cell = ($refund['PAYMENT_TYPE'] == 'Cash' && !$is_gift_refund)
         ? $refund['TYPE'] : $refund_payment_type;
@@ -477,7 +496,7 @@ foreach ($refund_payments as $refund) {
     $r[] = $refund['PAYMENT_TYPE'];
     $r[] = $card_type;
     $r[] = $refund['RECEIPT_NUMBER'];
-    $r[] = $refund['MEMO'] ?? '';
+    $r[] = $memo_display;
     $r[] = $client_name;
     $r[] = $enrollment_col;
     $r[] = $enrollment_date_display;
@@ -492,7 +511,7 @@ foreach ($refund_payments as $refund) {
     writeRow($objPHPExcel->getActiveSheet(), $row, $r, true, $lastCol, $styleArray);
 }
 
-// ---- Totals row (exact View formulas) ----
+// ---- Totals row ----
 $objPHPExcel->getActiveSheet()->setCellValue('A' . $row, 'Total');
 $objPHPExcel->getActiveSheet()->setCellValue('B' . $row, '$' . number_format(($total_amount + $total_tips) - ($total_refund + $total_refund_tips), 2));
 $objPHPExcel->getActiveSheet()->setCellValue('C' . $row, '$' . number_format(
