@@ -147,8 +147,12 @@ while (!$executive_data->EOF) {
                                     DOA_ENROLLMENT_PAYMENT.PK_PAYMENT_TYPE,
                                     DOA_ENROLLMENT_PAYMENT.RECEIPT_NUMBER,
                                     DOA_ENROLLMENT_PAYMENT.IS_REFUNDED,
+                                    DOA_ENROLLMENT_PAYMENT.PK_LOCATION,
                                     DOA_PAYMENT_TYPE.PAYMENT_TYPE AS PAYMENT_TYPE_NAME,
-                                    NULL AS PK_LOCATION,
+                                    DOA_GIFT_CERTIFICATE_MASTER.SENDER,
+                                    DOA_GIFT_CERTIFICATE_MASTER.RECIPIENT,
+                                    DOA_GIFT_CERTIFICATE_MASTER.LAST_NAME,
+                                    DOA_GIFT_CERTIFICATE_MASTER.UNIQUE_ID,
                                     NULL AS ENROLLMENT_NAME,
                                     NULL AS ENROLLMENT_ID,
                                     NULL AS MISC_ID,
@@ -160,7 +164,8 @@ while (!$executive_data->EOF) {
                                     NULL AS CLIENT,
                                     0 AS TIP_AMOUNT,
                                     0 AS SALES_TAX,
-                                    0 AS SALES_TAX_PERCENT
+                                    0 AS SALES_TAX_PERCENT,
+                                    NULL AS MEMO
                                 FROM
                                     DOA_ENROLLMENT_PAYMENT
                                 INNER JOIN $master_database.DOA_PAYMENT_TYPE AS DOA_PAYMENT_TYPE
@@ -249,16 +254,23 @@ while (!$executive_data->EOF) {
                                 $total_refund_tax = 0;
 
                                 foreach ($regular_payments as $payment) {
-                                    $name = empty($payment['ENROLLMENT_NAME']) ? '' : $payment['ENROLLMENT_NAME'];
-                                    if (empty($name)) {
-                                        $enrollment_name = '';
-                                    } else {
-                                        $enrollment_name = "$name" . " - ";
-                                    }
-                                    $PK_USER_MASTER = empty($payment['PK_USER_MASTER']) ? '' : $payment['PK_USER_MASTER'];
+                                    $is_gift_certificate = ($payment['TYPE'] == 'Gift Certificate');
 
-                                    // Check if this is a gift certificate payment
-                                    $is_gift_certificate = ($payment['TYPE'] == 'Gift Certificate' || $payment['TYPE'] == 'Refund Gift Certificate');
+                                    // Gift certificate buyer / receiver / code
+                                    if ($is_gift_certificate) {
+                                        $gift_buyer    = trim($payment['SENDER'] ?? '');
+                                        $gift_receiver = trim(($payment['RECIPIENT'] ?? '') . ' ' . ($payment['LAST_NAME'] ?? ''));
+                                        $gift_code     = trim($payment['UNIQUE_ID'] ?? '');
+
+                                        $client_name     = $gift_buyer;
+                                        $enrollment_name = $gift_receiver !== '' ? $gift_receiver : '';
+                                        $gift_memo       = ($gift_receiver !== '' ? 'To: ' . $gift_receiver : '') . ($gift_code !== '' ? ' | Code: ' . $gift_code : '');
+                                    } else {
+                                        $client_name = $payment['CLIENT'] ?? '';
+                                        $name = $payment['ENROLLMENT_NAME'] ?? '';
+                                        $enrollment_name = empty($name) ? '' : $name . ' - ';
+                                        $gift_memo = $payment['MEMO'] ?? '';
+                                    }
 
                                     if (!$is_gift_certificate && !empty($payment['ENROLLMENT_BY_ID'])) {
                                         $enrollment_by = $db->Execute("SELECT CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS CLOSER FROM DOA_USERS WHERE PK_USER = " . $payment['ENROLLMENT_BY_ID']);
@@ -280,9 +292,6 @@ while (!$executive_data->EOF) {
                                         }
                                     }
 
-                                    $enrollment_balance = !empty($payment['TOTAL_AMOUNT']) ? $payment['TOTAL_AMOUNT'] - $payment['AMOUNT'] : 0;
-
-                                    // Get tip amount
                                     $tip_amount = $payment['TIP_AMOUNT'] ?? 0;
 
                                     // --- VIEW LOGIC: READ SALES_TAX FROM DB ---
@@ -303,10 +312,8 @@ while (!$executive_data->EOF) {
                                     // Payment type logic
                                     if ($is_gift_certificate) {
                                         $payment_type = 'Gift Certificate';
-                                        $enrollment_name = '';
                                         $ENROLLMENT_ID = '';
                                         $MISC_ID = '';
-                                        $client_name = '';
                                         $total_amount_display = '';
                                         $enrollment_date_display = '';
                                         $enrollment_type_display = '';
@@ -315,7 +322,6 @@ while (!$executive_data->EOF) {
                                         $payment_type = 'Wallet';
                                         $ENROLLMENT_ID = $payment['ENROLLMENT_ID'] ?? '';
                                         $MISC_ID = $payment['MISC_ID'] ?? '';
-                                        $client_name = $payment['CLIENT'] ?? '';
                                         $total_amount_display = !empty($pre_tax_cost) ? '$' . number_format($pre_tax_cost, 2) : '';
                                         $enrollment_date_display = !empty($payment['ENROLLMENT_DATE']) ? date('m/d/Y', strtotime($payment['ENROLLMENT_DATE'])) : '';
                                         $enrollment_type_display = !empty($payment['ENROLLMENT_TYPE']) ? $payment['ENROLLMENT_TYPE'] : '';
@@ -325,7 +331,6 @@ while (!$executive_data->EOF) {
                                         $payment_type = $payment['PAYMENT_TYPE'] . " : " . ((isset($payment_info->CHECK_NUMBER)) ? $payment_info->CHECK_NUMBER : '');
                                         $ENROLLMENT_ID = $payment['ENROLLMENT_ID'] ?? '';
                                         $MISC_ID = $payment['MISC_ID'] ?? '';
-                                        $client_name = $payment['CLIENT'] ?? '';
                                         $total_amount_display = !empty($pre_tax_cost) ? '$' . number_format($pre_tax_cost, 2) : '';
                                         $enrollment_date_display = !empty($payment['ENROLLMENT_DATE']) ? date('m/d/Y', strtotime($payment['ENROLLMENT_DATE'])) : '';
                                         $enrollment_type_display = !empty($payment['ENROLLMENT_TYPE']) ? $payment['ENROLLMENT_TYPE'] : '';
@@ -335,7 +340,6 @@ while (!$executive_data->EOF) {
                                         $payment_type = $payment['PAYMENT_TYPE'] . " # " . ((isset($payment_info->LAST4)) ? $payment_info->LAST4 : '');
                                         $ENROLLMENT_ID = $payment['ENROLLMENT_ID'] ?? '';
                                         $MISC_ID = $payment['MISC_ID'] ?? '';
-                                        $client_name = $payment['CLIENT'] ?? '';
                                         $total_amount_display = !empty($pre_tax_cost) ? '$' . number_format($pre_tax_cost, 2) : '';
                                         $enrollment_date_display = !empty($payment['ENROLLMENT_DATE']) ? date('m/d/Y', strtotime($payment['ENROLLMENT_DATE'])) : '';
                                         $enrollment_type_display = !empty($payment['ENROLLMENT_TYPE']) ? $payment['ENROLLMENT_TYPE'] : '';
@@ -344,7 +348,6 @@ while (!$executive_data->EOF) {
                                         $payment_type = $payment['PAYMENT_TYPE'];
                                         $ENROLLMENT_ID = $payment['ENROLLMENT_ID'] ?? '';
                                         $MISC_ID = $payment['MISC_ID'] ?? '';
-                                        $client_name = $payment['CLIENT'] ?? '';
                                         $total_amount_display = !empty($pre_tax_cost) ? '$' . number_format($pre_tax_cost, 2) : '';
                                         $enrollment_date_display = !empty($payment['ENROLLMENT_DATE']) ? date('m/d/Y', strtotime($payment['ENROLLMENT_DATE'])) : '';
                                         $enrollment_type_display = !empty($payment['ENROLLMENT_TYPE']) ? $payment['ENROLLMENT_TYPE'] : '';
@@ -356,12 +359,7 @@ while (!$executive_data->EOF) {
                                         $name = $payment['ENROLLMENT_NAME'] ?? '';
                                         $ENROLLMENT_ID = $payment['ENROLLMENT_ID'] ?? '';
                                         $MISC_ID = $payment['MISC_ID'] ?? '';
-                                        if (empty($name)) {
-                                            $enrollment_name = '';
-                                        } else {
-                                            $enrollment_name = "$name" . " - ";
-                                        }
-                                        $client_name = $payment['CLIENT'] ?? '';
+                                        $enrollment_name = empty($name) ? '' : $name . ' - ';
                                     }
                                 ?>
                                     <tr>
@@ -380,9 +378,9 @@ while (!$executive_data->EOF) {
                                             <td style="text-align: center"></td>
                                         <?php } ?>
                                         <td style="text-align: center"><?= $payment['RECEIPT_NUMBER'] ?></td>
-                                        <td style="text-align: left"><?= empty($payment['MEMO']) ? '' : $payment['MEMO'] ?></td>
-                                        <td style="text-align: left"><?= $client_name ?></td>
-                                        <td style="text-align: center"><?= ($enrollment_name . $ENROLLMENT_ID == null) ? $enrollment_name . $MISC_ID : $enrollment_name . $ENROLLMENT_ID ?></td>
+                                        <td style="text-align: left"><?= htmlspecialchars($is_gift_certificate ? $gift_memo : ($payment['MEMO'] ?? '')) ?></td>
+                                        <td style="text-align: left"><?= htmlspecialchars($client_name) ?></td>
+                                        <td style="text-align: center"><?= htmlspecialchars($is_gift_certificate ? $enrollment_name : (($enrollment_name . $ENROLLMENT_ID == null) ? $enrollment_name . $MISC_ID : $enrollment_name . $ENROLLMENT_ID)) ?></td>
                                         <td style="text-align: center"><?= $enrollment_date_display ?></td>
                                         <td style="text-align: center"><?= $enrollment_type_display ?></td>
                                         <td style="text-align: right"><?= $total_amount_display ?></td>
@@ -399,15 +397,23 @@ while (!$executive_data->EOF) {
 
                                 <!-- Display all refunds at the bottom -->
                                 <?php foreach ($refund_payments as $refund) {
-                                    // Check if this is a gift certificate refund
                                     $is_gift_refund = ($refund['TYPE'] == 'Refund Gift Certificate');
 
-                                    $name = $refund['ENROLLMENT_NAME'] ?? '';
-                                    if (empty($name)) {
-                                        $enrollment_name = '';
+                                    if ($is_gift_refund) {
+                                        $gift_buyer    = trim($refund['SENDER'] ?? '');
+                                        $gift_receiver = trim(($refund['RECIPIENT'] ?? '') . ' ' . ($refund['LAST_NAME'] ?? ''));
+                                        $gift_code     = trim($refund['UNIQUE_ID'] ?? '');
+
+                                        $client_name     = $gift_buyer;
+                                        $enrollment_name = $gift_receiver !== '' ? $gift_receiver : '';
+                                        $gift_memo       = ($gift_receiver !== '' ? 'To: ' . $gift_receiver : '') . ($gift_code !== '' ? ' | Code: ' . $gift_code : '');
                                     } else {
-                                        $enrollment_name = "$name" . " - ";
+                                        $client_name = $refund['CLIENT'] ?? '';
+                                        $name = $refund['ENROLLMENT_NAME'] ?? '';
+                                        $enrollment_name = empty($name) ? '' : $name . ' - ';
+                                        $gift_memo = $refund['MEMO'] ?? '';
                                     }
+
                                     $total_refund += $refund['AMOUNT'];
                                     $refund_tip = $refund['TIP_AMOUNT'] ?? 0;
 
@@ -428,7 +434,6 @@ while (!$executive_data->EOF) {
 
                                     $total_refund_tips += $refund_tip;
                                     $refund_total = $refund['AMOUNT'] + $refund_tip;
-                                    $PK_USER_MASTER = $refund['PK_USER_MASTER'] ?? '';
 
                                     if (!$is_gift_refund && !empty($refund['ENROLLMENT_BY_ID'])) {
                                         $enrollment_by = $db->Execute("SELECT CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS CLOSER FROM DOA_USERS WHERE PK_USER = " . $refund['ENROLLMENT_BY_ID']);
@@ -450,8 +455,6 @@ while (!$executive_data->EOF) {
                                         }
                                     }
 
-                                    $enrollment_balance = !empty($refund['TOTAL_AMOUNT']) ? $refund['TOTAL_AMOUNT'] - $refund['AMOUNT'] : 0;
-
                                     // --- FIX: REFUND PRE-TAX AMOUNTS ---
                                     $pre_tax_refund_payment = $refund['AMOUNT'] - $refund_tax - $refund_tip;
                                     $pre_tax_refund_cost = 0;
@@ -462,10 +465,8 @@ while (!$executive_data->EOF) {
                                     // Payment type logic for refunds
                                     if ($is_gift_refund) {
                                         $refund_payment_type = 'Gift Certificate Refund';
-                                        $enrollment_name = '';
                                         $ENROLLMENT_ID = '';
                                         $MISC_ID = '';
-                                        $client_name = '';
                                         $total_amount_display = '';
                                         $enrollment_date_display = '';
                                         $enrollment_type_display = '';
@@ -475,7 +476,6 @@ while (!$executive_data->EOF) {
                                         $refund_payment_type = $refund['PAYMENT_TYPE'] . " : " . ((isset($payment_info->CHECK_NUMBER)) ? $payment_info->CHECK_NUMBER : '');
                                         $ENROLLMENT_ID = $refund['ENROLLMENT_ID'] ?? '';
                                         $MISC_ID = $refund['MISC_ID'] ?? '';
-                                        $client_name = $refund['CLIENT'] ?? '';
                                         $total_amount_display = !empty($pre_tax_refund_cost) ? '$' . number_format($pre_tax_refund_cost, 2) : '';
                                         $enrollment_date_display = !empty($refund['ENROLLMENT_DATE']) ? date('m/d/Y', strtotime($refund['ENROLLMENT_DATE'])) : '';
                                         $enrollment_type_display = !empty($refund['ENROLLMENT_TYPE']) ? $refund['ENROLLMENT_TYPE'] : '';
@@ -485,7 +485,6 @@ while (!$executive_data->EOF) {
                                         $refund_payment_type = $refund['PAYMENT_TYPE'] . " # " . ((isset($payment_info->LAST4)) ? $payment_info->LAST4 : '');
                                         $ENROLLMENT_ID = $refund['ENROLLMENT_ID'] ?? '';
                                         $MISC_ID = $refund['MISC_ID'] ?? '';
-                                        $client_name = $refund['CLIENT'] ?? '';
                                         $total_amount_display = !empty($pre_tax_refund_cost) ? '$' . number_format($pre_tax_refund_cost, 2) : '';
                                         $enrollment_date_display = !empty($refund['ENROLLMENT_DATE']) ? date('m/d/Y', strtotime($refund['ENROLLMENT_DATE'])) : '';
                                         $enrollment_type_display = !empty($refund['ENROLLMENT_TYPE']) ? $refund['ENROLLMENT_TYPE'] : '';
@@ -494,20 +493,17 @@ while (!$executive_data->EOF) {
                                         $refund_payment_type = $refund['PAYMENT_TYPE'];
                                         $ENROLLMENT_ID = $refund['ENROLLMENT_ID'] ?? '';
                                         $MISC_ID = $refund['MISC_ID'] ?? '';
-                                        $client_name = $refund['CLIENT'] ?? '';
                                         $total_amount_display = !empty($pre_tax_refund_cost) ? '$' . number_format($pre_tax_refund_cost, 2) : '';
                                         $enrollment_date_display = !empty($refund['ENROLLMENT_DATE']) ? date('m/d/Y', strtotime($refund['ENROLLMENT_DATE'])) : '';
                                         $enrollment_type_display = !empty($refund['ENROLLMENT_TYPE']) ? $refund['ENROLLMENT_TYPE'] : '';
                                         $enrollment_balance_display = !empty($refund['TOTAL_AMOUNT']) ? '$' . number_format($pre_tax_refund_cost - $refund['AMOUNT'], 2) : '';
                                     }
 
-                                    $name = $refund['ENROLLMENT_NAME'] ?? '';
-                                    $ENROLLMENT_ID = $refund['ENROLLMENT_ID'] ?? '';
-                                    $MISC_ID = $refund['MISC_ID'] ?? '';
-                                    if (empty($name)) {
-                                        $enrollment_name = '';
-                                    } else {
-                                        $enrollment_name = "$name" . " - ";
+                                    if (!$is_gift_refund) {
+                                        $name = $refund['ENROLLMENT_NAME'] ?? '';
+                                        $ENROLLMENT_ID = $refund['ENROLLMENT_ID'] ?? '';
+                                        $MISC_ID = $refund['MISC_ID'] ?? '';
+                                        $enrollment_name = empty($name) ? '' : $name . ' - ';
                                     }
                                 ?>
                                     <tr>
@@ -530,9 +526,9 @@ while (!$executive_data->EOF) {
                                             <td style="text-align: center; color: red"></td>
                                         <?php } ?>
                                         <td style="text-align: center; color: red"><?= $refund['RECEIPT_NUMBER'] ?></td>
-                                        <td style="text-align: center; color: red"><?= $refund['MEMO'] ?? '' ?></td>
-                                        <td style="text-align: center; color: red"><?= $client_name ?></td>
-                                        <td style="text-align: center; color: red"><?= ($enrollment_name . $ENROLLMENT_ID == null) ? $enrollment_name . $MISC_ID : $enrollment_name . $ENROLLMENT_ID ?></td>
+                                        <td style="text-align: center; color: red"><?= htmlspecialchars($is_gift_refund ? $gift_memo : ($refund['MEMO'] ?? '')) ?></td>
+                                        <td style="text-align: center; color: red"><?= htmlspecialchars($client_name) ?></td>
+                                        <td style="text-align: center; color: red"><?= htmlspecialchars($is_gift_refund ? $enrollment_name : (($enrollment_name . $ENROLLMENT_ID == null) ? $enrollment_name . $MISC_ID : $enrollment_name . $ENROLLMENT_ID)) ?></td>
                                         <td style="text-align: center; color: red"><?= $enrollment_date_display ?></td>
                                         <td style="text-align: center; color: red"><?= $enrollment_type_display ?></td>
                                         <td style="text-align: right; color: red"><?= $total_amount_display ?></td>
@@ -553,7 +549,7 @@ while (!$executive_data->EOF) {
                                         <td style="text-align: right">$<?= number_format($total_tax_db - $total_refund_tax, 2) ?></td>
                                     <?php } ?>
                                     <td style="text-align: right">$<?= number_format($total_tips - $total_refund_tips, 2) ?></td>
-                                    <td colspan="15"></td>
+                                    <td colspan="<?= $has_any_tax ? '15' : '16' ?>"></td>
                                 </tr>
                             </tbody>
                         </table>

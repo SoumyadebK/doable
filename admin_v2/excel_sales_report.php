@@ -350,8 +350,18 @@ while (!$row->EOF) {
 
     $executive = $db->Execute("SELECT CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS EXECUTIVE FROM DOA_USERS WHERE PK_USER = " . $row->fields['ENROLLMENT_BY_ID']);
 
-    // ---- SERVICE PROVIDERS: collect names and sum every teacher's share ----
-    $results = $db_account->Execute("SELECT CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS SERVICE_PROVIDER, SERVICE_PROVIDER_PERCENTAGE FROM DOA_ENROLLMENT_SERVICE_PROVIDER LEFT JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USERS.PK_USER = DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $row->fields['PK_ENROLLMENT_MASTER']);
+    // ---- SERVICE PROVIDERS: stable order, collect names, sum every teacher's share ----
+    $results = $db_account->Execute("
+                                    SELECT 
+                                        CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS SERVICE_PROVIDER, 
+                                        SERVICE_PROVIDER_PERCENTAGE,
+                                        DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID
+                                    FROM DOA_ENROLLMENT_SERVICE_PROVIDER 
+                                    LEFT JOIN $master_database.DOA_USERS AS DOA_USERS 
+                                        ON DOA_USERS.PK_USER = DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID 
+                                    WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $row->fields['PK_ENROLLMENT_MASTER'] . "
+                                    ORDER BY DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID ASC
+                                ");
 
     $resultsArray = [];
     $provider_percentage_sum = 0;
