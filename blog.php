@@ -85,14 +85,14 @@ include __DIR__ . '/v4/includes/header.php';
         <?php endif; ?>
 
         <?php foreach ($posts as $i => $post):
-            $url = $base . '/v4/blog-post.php?slug=' . urlencode($post['slug']);
+            $url = 'blog-post.php?slug=' . urlencode($post['slug']);
         ?>
             <article class="blog-card <?= $i === 0 ? 'featured' : '' ?>">
                 <a href="<?= e($url) ?>" class="blog-cover" aria-label="<?= e($post['title']) ?>">
                     <?php if (!empty($post['cover_image']) && file_exists($post['cover_image'])): ?>
                         <img src="<?= e($post['cover_image']) ?>" alt="<?= e($post['title']) ?>" loading="lazy">
                     <?php else: ?>
-                        <img class="placeholder-logo" src="<?= $base ?>/v4/assets/images/doable-logo.png" alt="DOable">
+                        <img class="placeholder-logo" src="v4/assets/images/doable-logo.png" alt="DOable">
                     <?php endif; ?>
                 </a>
                 <div class="blog-copy">
