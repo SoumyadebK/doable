@@ -288,6 +288,7 @@ foreach ($resultsArray as $key => $result) {
                                                     DOA_USERS.PHONE,
                                                     DOA_USERS.EMAIL_ID,
                                                     DOA_USERS.ADDRESS,
+                                                    DOA_USER_MASTER.PK_USER_MASTER,
                                                     'No Active Enrollment / No Future Appointment' AS STATUS,
                                                     
                                                     (
@@ -341,7 +342,7 @@ foreach ($resultsArray as $key => $result) {
                                                     $formatted_date = !empty($last_appointment_date) ? date('m/d/Y', strtotime($last_appointment_date)) : 'No Previous Appointment';
                                             ?>
                                                     <tr>
-                                                        <td style="text-align: left"><?= htmlspecialchars($row->fields['CLIENT']) ?></td>
+                                                        <td style="text-align: left"><a target="_blank" href="customer.php?id=<?= $row->fields['PK_USER'] ?>&master_id=<?= $row->fields['PK_USER_MASTER'] ?>"><?= $row->fields['CLIENT'] ?></a></td>
                                                         <td style="text-align: center"><?= htmlspecialchars($row->fields['PHONE']) ?></td>
                                                         <td style="text-align: center"><?= htmlspecialchars($row->fields['EMAIL_ID']) ?></td>
                                                         <td style="text-align: center"><?= htmlspecialchars($row->fields['ADDRESS']) ?></td>
