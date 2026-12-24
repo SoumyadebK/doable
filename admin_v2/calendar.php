@@ -701,7 +701,7 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                 <input type="text" id="CHOOSE_DATE" name="CHOOSE_DATE" class="chip date-chip m-r-15 datepicker-normal-calendar" placeholder="Choose Date" value="<?= !empty($_GET['date']) ? date('l, M d, Y', strtotime($_GET['date'])) : date('l, M d, Y') ?>" style="min-width: 240px;">
 
                 <?php
-                $row = $db->Execute("SELECT DISTINCT DOA_USERS.PK_USER, DOA_USERS.FIRST_NAME, DOA_USERS.LAST_NAME, DOA_USERS.DISPLAY_ORDER FROM DOA_USERS INNER JOIN DOA_USER_LOCATION ON DOA_USERS.PK_USER = DOA_USER_LOCATION.PK_USER WHERE DOA_USERS.APPEAR_IN_CALENDAR = 1 AND DOA_USERS.ACTIVE = 1 AND DOA_USER_LOCATION.PK_LOCATION IN (" . $DEFAULT_LOCATION_ID . ") AND DOA_USERS.PK_ACCOUNT_MASTER = " . (int)$_SESSION['PK_ACCOUNT_MASTER'] . " ORDER BY DOA_USERS.DISPLAY_ORDER ASC");
+                $row = $db->Execute("SELECT DISTINCT DOA_USERS.PK_USER, DOA_USERS.FIRST_NAME, DOA_USERS.LAST_NAME, DOA_USERS.DISPLAY_ORDER, DOA_USERS.ACTIVE FROM DOA_USERS INNER JOIN DOA_USER_LOCATION ON DOA_USERS.PK_USER = DOA_USER_LOCATION.PK_USER WHERE DOA_USERS.APPEAR_IN_CALENDAR = 1 AND DOA_USER_LOCATION.PK_LOCATION IN (" . $DEFAULT_LOCATION_ID . ") AND DOA_USERS.PK_ACCOUNT_MASTER = " . (int)$_SESSION['PK_ACCOUNT_MASTER'] . " ORDER BY DOA_USERS.ACTIVE DESC, DOA_USERS.DISPLAY_ORDER ASC");
 
                 $selected_ids = !empty($service_providers) ? array_map('intval', explode(',', $service_providers)) : [];
 
@@ -722,19 +722,25 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                 }
 
                 $max_avatars = 6;
-                $more_count = count($avatar_list) - $max_avatars;
+
                 $avatar_classes = ['a-ce', 'a-rc', 'a-mc', 'a-pe'];
                 ?>
                 <div class="chip m-r-15 provider-chip" style="height: 37px; cursor: pointer;">
                     <div class="staff-avatars">
-                        <?php foreach (array_slice($avatar_list, 0, $max_avatars) as $p) {
-                            $initials = mb_strtoupper(mb_substr(trim($p['FIRST_NAME']), 0, 1) . mb_substr(trim($p['LAST_NAME']), 0, 1));
-                            $class = $avatar_classes[$p['PK_USER'] % count($avatar_classes)];
-                            $name = $p['FIRST_NAME'] . ' ' . $p['LAST_NAME'];
-                            $name_color = getProfileBadge($name);
+                        <?php
+                        $avtar_count = 0;
+                        foreach (array_slice($avatar_list, 0, $max_avatars) as $p) {
+                            if ($p['ACTIVE'] == 1) {
+                                $initials = mb_strtoupper(mb_substr(trim($p['FIRST_NAME']), 0, 1) . mb_substr(trim($p['LAST_NAME']), 0, 1));
+                                $class = $avatar_classes[$p['PK_USER'] % count($avatar_classes)];
+                                $name = $p['FIRST_NAME'] . ' ' . $p['LAST_NAME'];
+                                $name_color = getProfileBadge($name);
+                                $avtar_count++;
+                            }
                         ?>
                             <div class="staff-avatar" style="background-color: <?= $name_color['color'] ?>;" title="<?= htmlspecialchars($name) ?>"><?= htmlspecialchars($initials) ?></div>
-                        <?php } ?>
+                        <?php }
+                        $more_count = $avtar_count - $max_avatars; ?>
 
                         <?php if ($more_count > 0) { ?>
                             <div class="staff-avatar a-more">+<?= $more_count ?></div>
@@ -752,7 +758,7 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                                 data-initials="<?= htmlspecialchars($initials) ?>"
                                 data-class="<?= $class ?>"
                                 data-color="<?= $name_color['color'] ?>"
-                                <?= in_array((int)$p['PK_USER'], $selected_ids, true) ? 'selected' : '' ?>><?= htmlspecialchars($p['FIRST_NAME'] . ' ' . $p['LAST_NAME']) ?></option>
+                                <?= in_array((int)$p['PK_USER'], $selected_ids, true) ? 'selected' : '' ?>><?= htmlspecialchars($p['FIRST_NAME'] . ' ' . $p['LAST_NAME']) ?><?= ($p['ACTIVE'] == 0) ? ' (Inactive)' : '' ?></option>
                         <?php } ?>
                     </select>
                 </div>
@@ -1395,6 +1401,7 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                 },
                 resourceOrder: 'sortOrder',
                 stickyHeaderDates: true,
+                refetchResourcesOnNavigate: true,
                 resources: function(info, successCallback, failureCallback) {
                     //console.log(info);
                     let selected_service_provider = [];
@@ -1403,11 +1410,14 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                         selected_service_provider.push($(this).val());
                     });
 
+                    let START_DATE = moment(info.start).format();
+
                     $.ajax({
                         url: "pagination/get_resource_data.php",
                         type: "POST",
                         data: {
-                            selected_service_provider: selected_service_provider
+                            selected_service_provider: selected_service_provider,
+                            START_DATE: START_DATE
                         },
                         dataType: 'json',
                         success: function(result) {
@@ -1729,7 +1739,9 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                     if (isLoading === true) {
                         //alert('asd');
                     } else {
-                        getServiceProviderCount();
+                        setTimeout(function() {
+                            getServiceProviderCount()
+                        }, 1000);
                     }
                 },
                 datesSet: function(info) {
@@ -2052,7 +2064,7 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
 
         document.addEventListener('DOMContentLoaded', function() {
             //todayDate.setDate(todayDate.getDate() + 5);
-            renderCalendar(todayDate);
+            //renderCalendar(todayDate);
             //renderCalendar(new Date());
         });
 
@@ -2366,7 +2378,6 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                     let result_data = JSON.parse(result);
                     let service_providers = result_data.service_provider;
                     for (let i = 0; i < service_providers.length; i++) {
-
                         let sp_id = service_providers[i].SERVICE_PROVIDER_ID;
                         let sp_name = service_providers[i].SERVICE_PROVIDER_NAME.trim();
                         let sp_initials = service_providers[i].INITIALS;
@@ -3088,12 +3099,11 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
     </script>
 
     <script>
+        var $select = $('#search_form #SERVICE_PROVIDER_ID');
+        var $chip = $select.closest('.provider-chip');
+        var $avatars = $chip.find('.staff-avatars');
+        var maxAvatars = 6;
         $(function() {
-            var $select = $('#SERVICE_PROVIDER_ID');
-            var $chip = $select.closest('.provider-chip');
-            var $avatars = $chip.find('.staff-avatars');
-            var maxAvatars = 6;
-
             function renderAvatars() {
                 var $list = $select.find('option:selected');
 

@@ -139,7 +139,7 @@ if (empty($_GET['id'])) {
     $OFFERING_TYPE = '';
     $PK_TAG = '';
 } else {
-    $res = $db->Execute("SELECT * FROM `DOA_LOCATION` WHERE `PK_LOCATION` = '$_GET[id]'");
+    $res = $db->Execute("SELECT * FROM `DOA_LOCATION` WHERE `PK_LOCATION` = '$_GET[id]' AND PK_ACCOUNT_MASTER = '$_SESSION[PK_ACCOUNT_MASTER]'");
     if ($res->RecordCount() == 0) {
         header("location:all_locations.php");
         exit;

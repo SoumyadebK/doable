@@ -1104,8 +1104,8 @@ function saveProfileData($RESPONSE_DATA)
         }
     } else {
         $PK_USER = $RESPONSE_DATA['PK_USER'];
-        $USER_DATA['ACTIVE']    = $USER_DATA_ACCOUNT['ACTIVE'] = $RESPONSE_DATA['ACTIVE'];
-        $USER_DATA['EDITED_BY']    = $USER_DATA_ACCOUNT['EDITED_BY'] = $_SESSION['PK_USER'];
+        $USER_DATA['ACTIVE'] = $RESPONSE_DATA['ACTIVE'];
+        $USER_DATA['EDITED_BY'] = $USER_DATA_ACCOUNT['EDITED_BY'] = $_SESSION['PK_USER'];
         $USER_DATA['EDITED_ON'] = $USER_DATA_ACCOUNT['EDITED_ON'] = date("Y-m-d H:i");
         $USER_DATA['CREATED_ON']  =  empty($RESPONSE_DATA['CREATED_ON']) ? date("Y-m-d H:i") : date('Y-m-d', strtotime($RESPONSE_DATA['CREATED_ON']));
         db_perform('DOA_USERS', $USER_DATA, 'update', " PK_USER = " . $PK_USER);
@@ -2305,15 +2305,26 @@ function getServiceProviderCount($RESPONSE_DATA)
 
     $DEFAULT_LOCATION_ID = $_SESSION['DEFAULT_LOCATION_ID'];
 
+    $date = date('Y-m-d', strtotime($RESPONSE_DATA['currentDate']));
+    $calendar_view = $RESPONSE_DATA['calendar_view'] ?? '';
+
     // SECURITY: provider ids cast to int (they were going straight into SQL).
     $provider_ids = [];
     if (!empty($RESPONSE_DATA['selected_service_provider']) && is_array($RESPONSE_DATA['selected_service_provider'])) {
         $provider_ids = array_filter(array_map('intval', $RESPONSE_DATA['selected_service_provider']));
     }
     if (empty($provider_ids)) {
-        $service_providers = $db->Execute("SELECT DISTINCT DOA_USERS.PK_USER FROM DOA_USERS INNER JOIN DOA_USER_LOCATION ON DOA_USERS.PK_USER = DOA_USER_LOCATION.PK_USER WHERE DOA_USERS.APPEAR_IN_CALENDAR = 1 AND DOA_USERS.ACTIVE = 1 AND DOA_USER_LOCATION.PK_LOCATION IN (" . $DEFAULT_LOCATION_ID . ") AND DOA_USERS.PK_ACCOUNT_MASTER = " . (int) $_SESSION['PK_ACCOUNT_MASTER']);
+        $service_providers = $db->Execute("SELECT DISTINCT DOA_USERS.PK_USER, DOA_USERS.ACTIVE FROM DOA_USERS INNER JOIN DOA_USER_LOCATION ON DOA_USERS.PK_USER = DOA_USER_LOCATION.PK_USER WHERE DOA_USERS.APPEAR_IN_CALENDAR = 1 AND DOA_USER_LOCATION.PK_LOCATION IN (" . $DEFAULT_LOCATION_ID . ") AND DOA_USERS.PK_ACCOUNT_MASTER = " . (int) $_SESSION['PK_ACCOUNT_MASTER']);
         while (!$service_providers->EOF) {
-            $provider_ids[] = (int) $service_providers->fields['PK_USER'];
+            if ($service_providers->fields['ACTIVE'] == 1) {
+                $provider_ids[] = (int) $service_providers->fields['PK_USER'];
+            } else {
+                $PK_USER = $service_providers->fields['PK_USER'];
+                $appt_exist = $db_account->Execute("SELECT AM.PK_APPOINTMENT_MASTER FROM DOA_APPOINTMENT_MASTER AM INNER JOIN DOA_APPOINTMENT_SERVICE_PROVIDER ASP ON ASP.PK_APPOINTMENT_MASTER = AM.PK_APPOINTMENT_MASTER WHERE ASP.PK_USER = '$PK_USER' AND AM.DATE = '$date' AND AM.ACTIVE = 1 AND AM.STATUS = 'A'");
+                if ($appt_exist->RecordCount() > 0) {
+                    $provider_ids[] = (int) $service_providers->fields['PK_USER'];
+                }
+            }
             $service_providers->MoveNext();
         }
     }
@@ -2324,10 +2335,6 @@ function getServiceProviderCount($RESPONSE_DATA)
         return;
     }
     $selected_service_provider = implode(',', $provider_ids);
-
-    // Normalise the date (JS sends e.g. 2026-11-5) so it is safe and index-friendly.
-    $date = date('Y-m-d', strtotime($RESPONSE_DATA['currentDate']));
-    $calendar_view = $RESPONSE_DATA['calendar_view'] ?? '';
 
     // FIX: the JS sends 'dayGridMonth', never 'month', so the month total was
     // always a week total even though the button says "M".
@@ -2343,14 +2350,14 @@ function getServiceProviderCount($RESPONSE_DATA)
     $service_provider_array = [];
 
     // 1) Provider names / badges (one query, as before)
-    $all_service_provider_details = $db->Execute("SELECT PK_USER AS SERVICE_PROVIDER_ID, CONCAT(SERVICE_PROVIDER.FIRST_NAME, ' ', SERVICE_PROVIDER.LAST_NAME) AS SERVICE_PROVIDER_NAME FROM DOA_USERS AS SERVICE_PROVIDER WHERE PK_USER IN (" . $selected_service_provider . ")");
+    $all_service_provider_details = $db->Execute("SELECT PK_USER AS SERVICE_PROVIDER_ID, CONCAT(SERVICE_PROVIDER.FIRST_NAME, ' ', SERVICE_PROVIDER.LAST_NAME) AS SERVICE_PROVIDER_NAME, ACTIVE FROM DOA_USERS AS SERVICE_PROVIDER WHERE PK_USER IN (" . $selected_service_provider . ") ORDER BY DISPLAY_ORDER ASC");
     while (!$all_service_provider_details->EOF) {
         $SERVICE_PROVIDER_ID = $all_service_provider_details->fields['SERVICE_PROVIDER_ID'];
         $profile = getProfileBadge($all_service_provider_details->fields['SERVICE_PROVIDER_NAME']);
 
         $service_provider_array[$SERVICE_PROVIDER_ID] = [
             'SERVICE_PROVIDER_ID' => $SERVICE_PROVIDER_ID,
-            'SERVICE_PROVIDER_NAME' => $all_service_provider_details->fields['SERVICE_PROVIDER_NAME'],
+            'SERVICE_PROVIDER_NAME' => $all_service_provider_details->fields['SERVICE_PROVIDER_NAME'] . (($all_service_provider_details->fields['ACTIVE'] == 0) ? ' (Inactive)' : ''),
             'INITIALS' => $profile['initials'],
             'COLOR' => $profile['color'],
             'IS_FOLLOWUP_EXIST' => 0,

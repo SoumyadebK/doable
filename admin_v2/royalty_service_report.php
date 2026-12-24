@@ -151,7 +151,7 @@ $PAYMENT_QUERY = "SELECT
                     DOA_ENROLLMENT_PAYMENT.PK_ENROLLMENT_MASTER,
                     '' AS PK_ENROLLMENT_TYPE,
                     '' AS CUSTOMER_ENROLLMENT_NUMBER,
-                    NULL AS PK_LOCATION,
+                    DOA_ENROLLMENT_PAYMENT.PK_LOCATION,
                     NULL AS PK_PACKAGE,
                     0 AS SALES_TAX_PERCENT
 
@@ -254,7 +254,7 @@ $REFUND_QUERY = "SELECT
                     DOA_ENROLLMENT_PAYMENT.PK_ENROLLMENT_MASTER,
                     '' AS PK_ENROLLMENT_TYPE,
                     '' AS CUSTOMER_ENROLLMENT_NUMBER,
-                    NULL AS PK_LOCATION
+                    DOA_ENROLLMENT_PAYMENT.PK_LOCATION
 
                 FROM DOA_ENROLLMENT_PAYMENT
 
@@ -293,6 +293,10 @@ if ($type === 'export') {
             $REGULAR_AMOUNT = 0;
             $SUNDRY_AMOUNT = 0;
             $MISC_AMOUNT = 0;
+
+            $REGULAR_TAX = 0;
+            $SUNDRY_TAX = 0;
+            $MISC_TAX = 0;
 
             $teacher_data = $db_account->Execute("SELECT TEACHER.FIRST_NAME, TEACHER.LAST_NAME FROM DOA_ENROLLMENT_SERVICE_PROVIDER LEFT JOIN $master_database.DOA_USERS AS TEACHER ON DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID = TEACHER.PK_USER WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $payment_data->fields['PK_ENROLLMENT_MASTER']);
 
@@ -376,6 +380,15 @@ if ($type === 'export') {
                 }
             }
 
+            $SALES_TAX_PERCENT = $payment_data->fields['SALES_TAX_PERCENT'];
+            if ($SALES_TAX_PERCENT > 0) {
+                $REGULAR_TAX = $AMOUNT_PAID - ($AMOUNT_PAID / (1 + ($SALES_TAX_PERCENT / 100)));
+                $SUNDRY_TAX = $SUNDRY_AMOUNT - ($SUNDRY_AMOUNT / (1 + ($SALES_TAX_PERCENT / 100)));
+                $MISC_TAX = $MISC_AMOUNT - ($MISC_AMOUNT / (1 + ($SALES_TAX_PERCENT / 100)));
+            }
+
+            $CASH_AMOUNT = ($MISC_AMOUNT <= 0) ? $AMOUNT_PAID : 0;
+
             $line_item[] = array(
                 "receipt_number" => $payment_data->fields['RECEIPT_NUMBER'],
                 "date_paid" => date('Y-m-d', strtotime($payment_data->fields['PAYMENT_DATE'])),
@@ -385,10 +398,10 @@ if ($type === 'export') {
                 "sale_code" => $sale_code,
                 "number_of_units" => $TOTAL_UNIT,
                 "sale_value" => $TOTAL_AMOUNT,
-                "cash" => ($MISC_AMOUNT <= 0) ? $AMOUNT_PAID : 0,
+                "cash" => $CASH_AMOUNT - $REGULAR_TAX,
                 "custom_package" => $package_name,
-                "miscellaneous_services" => $MISC_AMOUNT,
-                "sundry" => $SUNDRY_AMOUNT,
+                "miscellaneous_services" => $MISC_AMOUNT - $MISC_TAX,
+                "sundry" => $SUNDRY_AMOUNT - $SUNDRY_TAX,
             );
 
             $PK_ENROLLMENT_PAYMENT_ARRAY[] = $payment_data->fields['PK_ENROLLMENT_PAYMENT'];
@@ -1109,6 +1122,7 @@ if (!empty($_GET['generate_pdf']) || !empty($_GET['generate_excel'])) {
                                                     <td style="width:10%; text-align: center; font-weight: bold" colspan="6">Total subject to r/s fee
                                                         <span style="font-weight: normal; float: right;">
                                                             <?php
+                                                            $TOTAL_TAX = $REGULAR_TOTAL_TAX + $SUNDRY_TOTAL_TAX + $MISC_TOTAL_TAX;
                                                             $royalty_percent = '';
                                                             $location_total = '';
                                                             $royalty_percent_array = [];
@@ -1117,9 +1131,9 @@ if (!empty($_GET['generate_pdf']) || !empty($_GET['generate_excel'])) {
                                                                     $location_name = $db->Execute("SELECT LOCATION_NAME, ROYALTY_PERCENTAGE FROM `DOA_LOCATION` WHERE `PK_LOCATION` = " . $key);
                                                                     echo $location_name->fields['LOCATION_NAME'] . " - " . "<br>";
                                                                     $royalty_percent .= "X " . $location_name->fields['ROYALTY_PERCENTAGE'] . " %" . "<br>";
-                                                                    $location_total .= "$" . number_format($value - $TOTAL_AMOUNT_REFUND, 2) . "<br>";
+                                                                    $location_total .= "$" . number_format((($value - $TOTAL_AMOUNT_REFUND) - $TOTAL_TAX), 2) . "<br>";
                                                                     $royalty_percent_array[$key]['ROYALTY_PERCENTAGE'] = $location_name->fields['ROYALTY_PERCENTAGE'];
-                                                                    $royalty_percent_array[$key]['LOCATION_TOTAL'] = $value - $TOTAL_AMOUNT_REFUND;
+                                                                    $royalty_percent_array[$key]['LOCATION_TOTAL'] = (($value - $TOTAL_AMOUNT_REFUND) - $TOTAL_TAX);
                                                                 }
                                                             }
                                                             ?>
@@ -1128,7 +1142,7 @@ if (!empty($_GET['generate_pdf']) || !empty($_GET['generate_excel'])) {
                                                     <td style="width:10%; text-align: center;">
                                                         <?= $location_total ?>
                                                         <hr>
-                                                        <?= '$' . number_format(($TOTAL_RS_FEE + $MISC_TOTAL) - $TOTAL_AMOUNT_REFUND, 2) ?>
+                                                        <?= '$' . number_format((($TOTAL_RS_FEE + $MISC_TOTAL) - $TOTAL_AMOUNT_REFUND) - $TOTAL_TAX, 2) ?>
                                                     </td>
                                                     <td style="width:10%; text-align: center;" colspan="2"><?= $royalty_percent ?></td>
                                                     <td style="width:10%; text-align: center;" colspan="2">

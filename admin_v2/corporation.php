@@ -93,7 +93,7 @@ if (empty($_GET['id'])) {
     $PK_USER_MORNING         = '';
     $PK_USER_AFTERNOON_EVENING = '';
 } else {
-    $res = $db->Execute("SELECT * FROM `DOA_CORPORATION` WHERE PK_CORPORATION = '$PK_CORPORATION'");
+    $res = $db->Execute("SELECT * FROM `DOA_CORPORATION` WHERE PK_CORPORATION = '$PK_CORPORATION' AND PK_ACCOUNT_MASTER = '$PK_ACCOUNT_MASTER'");
     if ($res->RecordCount() == 0) {
         header("location:all_corporations.php");
         exit;

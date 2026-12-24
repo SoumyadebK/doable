@@ -68,16 +68,12 @@ $INACTIVE_BY_ADMIN = '';
 $CREATE_LOGIN = '';
 $CREATED_ON = '';
 if (!empty($_GET['id'])) {
-    $res = $db->Execute("SELECT * FROM DOA_USERS WHERE IS_DELETED = 0 AND DOA_USERS.PK_USER = '$_GET[id]'");
+    $res = $db->Execute("SELECT * FROM DOA_USERS WHERE IS_DELETED = 0 AND DOA_USERS.PK_USER = '$_GET[id]' AND PK_ACCOUNT_MASTER = $PK_ACCOUNT_MASTER");
     if ($res->RecordCount() == 0) {
         header("location:all_customers.php");
         exit;
     }
-    $USER_ACCOUNT_MASTER = $res->fields['PK_ACCOUNT_MASTER'];
-    if ($USER_ACCOUNT_MASTER != $PK_ACCOUNT_MASTER) {
-        header("location:all_customers.php");
-        exit;
-    }
+
     $USER_NAME = $res->fields['USER_NAME'];
     $FIRST_NAME = $res->fields['FIRST_NAME'];
     $LAST_NAME = $res->fields['LAST_NAME'];
