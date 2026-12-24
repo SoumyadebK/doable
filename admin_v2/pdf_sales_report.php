@@ -14,7 +14,7 @@ if ($_SESSION['PK_USER'] == 0 || $_SESSION['PK_USER'] == '' || in_array($_SESSIO
 $from_date = date('Y-m-d', strtotime($_GET['start_date']));
 $to_date = date('Y-m-d', strtotime($_GET['end_date']));
 $service_provider_id = $_GET['service_provider_id'];
-$service_provider_title = "Teacher"; // Add this line
+$service_provider_title = "Teacher";
 
 $selected_service_provider = [];
 $selected_service_provider_name = [];
@@ -29,10 +29,7 @@ $row = $db->Execute("SELECT PK_USER, CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS
 $totalResults = count($selected_service_provider_name);
 $concatenatedServiceProviders = "";
 foreach ($selected_service_provider_name as $key => $result) {
-    // Append the current result to the concatenated string
     $concatenatedServiceProviders .= $result;
-
-    // If it's not the last result, append a comma
     if ($key < $totalResults - 1) {
         $concatenatedServiceProviders .= ", ";
     }
@@ -59,10 +56,7 @@ while (!$results->EOF) {
 $totalResults = count($resultsArray);
 $concatenatedResults = "";
 foreach ($resultsArray as $key => $result) {
-    // Append the current result to the concatenated string
     $concatenatedResults .= $result;
-
-    // If it's not the last result, append a comma
     if ($key < $totalResults - 1) {
         $concatenatedResults .= ", ";
     }
@@ -84,90 +78,73 @@ foreach ($resultsArray as $key => $result) {
         border-collapse: collapse;
         width: 100%;
         table-layout: fixed;
-        /* This helps control column widths */
     }
 
     body {
         font-size: 10px;
-        /* Reduced font size to fit more content */
     }
 
-    /* Define fixed column widths */
     #collapseTable th:nth-child(1),
     #collapseTable td:nth-child(1) {
         width: 8%;
     }
 
-    /* Date */
     #collapseTable th:nth-child(2),
     #collapseTable td:nth-child(2) {
         width: 10%;
     }
 
-    /* Student */
     #collapseTable th:nth-child(3),
     #collapseTable td:nth-child(3) {
         width: 9%;
     }
 
-    /* Amount of Sale */
     #collapseTable th:nth-child(4),
     #collapseTable td:nth-child(4) {
         width: 12%;
     }
 
-    /* Service Provider Amount */
     #collapseTable th:nth-child(5),
     #collapseTable td:nth-child(5) {
         width: 10%;
     }
 
-    /* Enrollment Name */
     #collapseTable th:nth-child(6),
     #collapseTable td:nth-child(6) {
         width: 15%;
     }
 
-    /* Services */
     #collapseTable th:nth-child(7),
     #collapseTable td:nth-child(7) {
         width: 8%;
     }
 
-    /* Executive */
     #collapseTable th:nth-child(8),
     #collapseTable td:nth-child(8) {
         width: 9%;
     }
 
-    /* Teacher 1 */
     #collapseTable th:nth-child(9),
     #collapseTable td:nth-child(9) {
         width: 9%;
     }
 
-    /* Teacher 2 */
     #collapseTable th:nth-child(10),
     #collapseTable td:nth-child(10) {
         width: 10%;
     }
 
-    /* Teacher 3 */
-
-    /* Allow text wrapping */
     #collapseTable td,
     #collapseTable th {
         word-wrap: break-word;
         overflow-wrap: break-word;
     }
 
-    /* Right align amount columns */
     #collapseTable td:nth-child(3),
     #collapseTable td:nth-child(4) {
         text-align: right;
     }
 
-    /* Center align other columns */
     #collapseTable td:nth-child(1),
     #collapseTable td:nth-child(2),
     #collapseTable td:nth-child(5),
@@ -179,7 +156,6 @@ foreach ($resultsArray as $key => $result) {
         text-align: center;
     }
 
-    /* Cancelled row styling */
     .cancelled-row {
         color: #f83e4d !important;
     }
@@ -329,41 +305,34 @@ foreach ($resultsArray as $key => $result) {
                                         $actual_amount = $row->fields['ACTUAL_AMOUNT'];
                                         $cancel_amount = $row->fields['CANCEL_AMOUNT'];
 
-                                        // Subtract actual amount from total and add cancel amount
-                                        // This logic depends on how you want to show in totals
                                         $total_amount += $actual_amount;
                                         $total_amount -= $cancel_amount;
 
                                         $serviceCodeData = $db_account->Execute(
-                                            "
-                                                            SELECT 
-                                                                DOA_SERVICE_CODE.PK_SERVICE_CODE, 
-                                                                DOA_SERVICE_CODE.SERVICE_CODE, 
-                                                                DOA_ENROLLMENT_SERVICE.NUMBER_OF_SESSION, 
-                                                                DOA_ENROLLMENT_SERVICE.PRICE_PER_SESSION, 
-                                                                DOA_ENROLLMENT_SERVICE.TOTAL_AMOUNT_PAID, 
-                                                                DOA_ENROLLMENT_SERVICE.SESSION_CREATED, 
-                                                                DOA_ENROLLMENT_SERVICE.SESSION_COMPLETED, 
-                                                                DOA_ENROLLMENT_CANCEL.ACTUAL_AMOUNT, 
-                                                                DOA_ENROLLMENT_CANCEL.CANCEL_AMOUNT 
-                                                            FROM DOA_SERVICE_CODE 
-                                                            JOIN DOA_ENROLLMENT_SERVICE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE 
-                                                            JOIN DOA_ENROLLMENT_CANCEL ON DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_SERVICE = DOA_ENROLLMENT_CANCEL.PK_ENROLLMENT_SERVICE 
-                                                            WHERE DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = " . $row->fields['PK_ENROLLMENT_MASTER']
+                                            "SELECT 
+                                                DOA_SERVICE_CODE.PK_SERVICE_CODE, 
+                                                DOA_SERVICE_CODE.SERVICE_CODE, 
+                                                DOA_ENROLLMENT_SERVICE.NUMBER_OF_SESSION, 
+                                                DOA_ENROLLMENT_SERVICE.PRICE_PER_SESSION, 
+                                                DOA_ENROLLMENT_SERVICE.TOTAL_AMOUNT_PAID, 
+                                                DOA_ENROLLMENT_SERVICE.SESSION_CREATED, 
+                                                DOA_ENROLLMENT_SERVICE.SESSION_COMPLETED, 
+                                                DOA_ENROLLMENT_CANCEL.ACTUAL_AMOUNT, 
+                                                DOA_ENROLLMENT_CANCEL.CANCEL_AMOUNT 
+                                            FROM DOA_SERVICE_CODE 
+                                            JOIN DOA_ENROLLMENT_SERVICE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE 
+                                            JOIN DOA_ENROLLMENT_CANCEL ON DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_SERVICE = DOA_ENROLLMENT_CANCEL.PK_ENROLLMENT_SERVICE 
+                                            WHERE DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = " . $row->fields['PK_ENROLLMENT_MASTER']
                                         );
 
                                         $display_cancel_amount = $serviceCodeData->fields['ACTUAL_AMOUNT'];
 
                                         while (!$serviceCodeData->EOF) {
-                                            // Show original session count before cancellation
                                             $original_session = ($serviceCodeData->fields['PRICE_PER_SESSION'] > 0)
                                                 ? ($serviceCodeData->fields['ACTUAL_AMOUNT'] / $serviceCodeData->fields['PRICE_PER_SESSION'])
                                                 : 0;
-
-                                            // Show remaining sessions after cancellation
-                                            $remaining_session = $serviceCodeData->fields['NUMBER_OF_SESSION'];
-
-                                            $serviceCode[] = $serviceCodeData->fields['SERVICE_CODE'] . ': ' . $remaining_session . ' / ' . number_format($original_session, 0);
+                                            $remaining_session = (float)$serviceCodeData->fields['NUMBER_OF_SESSION'];
+                                            $serviceCode[] = $serviceCodeData->fields['SERVICE_CODE'] . ': ' . number_format($remaining_session, 2) . ' / ' . number_format($original_session, 2);
                                             $serviceCodeData->MoveNext();
                                         }
                                     } else {
@@ -371,21 +340,20 @@ foreach ($resultsArray as $key => $result) {
                                         $total_amount += $row->fields['TOTAL_AMOUNT'];
 
                                         $serviceCodeData = $db_account->Execute(
-                                            "
-                                                            SELECT 
-                                                                DOA_SERVICE_CODE.PK_SERVICE_CODE, 
-                                                                DOA_SERVICE_CODE.SERVICE_CODE, 
-                                                                DOA_ENROLLMENT_SERVICE.NUMBER_OF_SESSION, 
-                                                                DOA_ENROLLMENT_SERVICE.PRICE_PER_SESSION, 
-                                                                DOA_ENROLLMENT_SERVICE.TOTAL_AMOUNT_PAID, 
-                                                                DOA_ENROLLMENT_SERVICE.SESSION_CREATED, 
-                                                                DOA_ENROLLMENT_SERVICE.SESSION_COMPLETED, 
-                                                                DOA_ENROLLMENT_CANCEL.ACTUAL_AMOUNT, 
-                                                                DOA_ENROLLMENT_CANCEL.CANCEL_AMOUNT 
-                                                            FROM DOA_SERVICE_CODE 
-                                                            JOIN DOA_ENROLLMENT_SERVICE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE 
-                                                            LEFT JOIN DOA_ENROLLMENT_CANCEL ON DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_SERVICE = DOA_ENROLLMENT_CANCEL.PK_ENROLLMENT_SERVICE 
-                                                            WHERE DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = " . $row->fields['PK_ENROLLMENT_MASTER']
+                                            "SELECT 
+                                                DOA_SERVICE_CODE.PK_SERVICE_CODE, 
+                                                DOA_SERVICE_CODE.SERVICE_CODE, 
+                                                DOA_ENROLLMENT_SERVICE.NUMBER_OF_SESSION, 
+                                                DOA_ENROLLMENT_SERVICE.PRICE_PER_SESSION, 
+                                                DOA_ENROLLMENT_SERVICE.TOTAL_AMOUNT_PAID, 
+                                                DOA_ENROLLMENT_SERVICE.SESSION_CREATED, 
+                                                DOA_ENROLLMENT_SERVICE.SESSION_COMPLETED, 
+                                                DOA_ENROLLMENT_CANCEL.ACTUAL_AMOUNT, 
+                                                DOA_ENROLLMENT_CANCEL.CANCEL_AMOUNT 
+                                            FROM DOA_SERVICE_CODE 
+                                            JOIN DOA_ENROLLMENT_SERVICE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE 
+                                            LEFT JOIN DOA_ENROLLMENT_CANCEL ON DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_SERVICE = DOA_ENROLLMENT_CANCEL.PK_ENROLLMENT_SERVICE 
+                                            WHERE DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = " . $row->fields['PK_ENROLLMENT_MASTER']
                                         );
 
                                         while (!$serviceCodeData->EOF) {
@@ -396,9 +364,12 @@ foreach ($resultsArray as $key => $result) {
                                             } else {
                                                 $total_session = $serviceCodeData->fields['NUMBER_OF_SESSION'];
                                             }
-                                            $serviceCode[] = $serviceCodeData->fields['SERVICE_CODE'] . ': ' . $total_session;
+                                            $serviceCode[] = $serviceCodeData->fields['SERVICE_CODE'] . ': ' . number_format((float)$total_session, 2);
                                             $serviceCodeData->MoveNext();
                                         }
+                                    }
+                                    if (empty($serviceCode)) {
+                                        $serviceCode[] = '-';
                                     }
 
                                     // Get executive information
@@ -406,35 +377,36 @@ foreach ($resultsArray as $key => $result) {
 
                                     // Get service providers for this enrollment
                                     $results = $db_account->Execute(
-                                        "
-                                                        SELECT 
-                                                            CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS SERVICE_PROVIDER, 
-                                                            SERVICE_PROVIDER_PERCENTAGE 
-                                                        FROM DOA_ENROLLMENT_SERVICE_PROVIDER 
-                                                        LEFT JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USERS.PK_USER = DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID 
-                                                        WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $row->fields['PK_ENROLLMENT_MASTER']
+                                        "SELECT 
+                                            CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS SERVICE_PROVIDER, 
+                                            SERVICE_PROVIDER_PERCENTAGE 
+                                        FROM DOA_ENROLLMENT_SERVICE_PROVIDER 
+                                        LEFT JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USERS.PK_USER = DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID 
+                                        WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $row->fields['PK_ENROLLMENT_MASTER']
                                     );
 
                                     $resultsArray = [];
-                                    $provider_percentage = 0;
+                                    $provider_percentage_sum = 0; // sum of percentages for total calculation
+                                    $provider_display_amount = 0; // sum of each teacher's share
+
                                     while (!$results->EOF) {
-                                        $resultsArray[] = $results->fields['SERVICE_PROVIDER'] . ' (' . number_format($results->fields['SERVICE_PROVIDER_PERCENTAGE']) . '%)';
-                                        $provider_percentage = $results->fields['SERVICE_PROVIDER_PERCENTAGE'];
+                                        $pct = (float)$results->fields['SERVICE_PROVIDER_PERCENTAGE'];
+                                        $resultsArray[] = $results->fields['SERVICE_PROVIDER'] . ' (' . number_format($pct) . '%)';
+                                        $provider_percentage_sum += $pct;
                                         $results->MoveNext();
                                     }
 
-                                    // Calculate service provider total based on actual amount for cancelled enrollments
+                                    // Calculate totals using the sum of all teachers' percentages
                                     if ($enr_status == 'C' || $enr_status == 'CA') {
-                                        $service_provider_total -= ($actual_amount * $provider_percentage / 100);
-                                        $service_provider_total += ($cancel_amount * $provider_percentage / 100);
+                                        $service_provider_total -= ($actual_amount * $provider_percentage_sum / 100);
+                                        $service_provider_total += ($cancel_amount * $provider_percentage_sum / 100);
 
-                                        // For display amount in the table
                                         $display_amount = $display_cancel_amount;
-                                        $provider_display_amount = ($display_cancel_amount * $provider_percentage / 100);
+                                        $provider_display_amount = ($display_cancel_amount * $provider_percentage_sum / 100);
                                     } else {
-                                        $service_provider_total += ($row->fields['TOTAL_AMOUNT'] * $provider_percentage / 100);
+                                        $service_provider_total += ($row->fields['TOTAL_AMOUNT'] * $provider_percentage_sum / 100);
                                         $display_amount = $row->fields['TOTAL_AMOUNT'];
-                                        $provider_display_amount = ($row->fields['TOTAL_AMOUNT'] * $provider_percentage / 100);
+                                        $provider_display_amount = ($row->fields['TOTAL_AMOUNT'] * $provider_percentage_sum / 100);
                                     }
                                 ?>
                                     <tr <?php if ($enr_status == 'C' || $enr_status == 'CA') {
@@ -453,7 +425,7 @@ foreach ($resultsArray as $key => $result) {
                                         </td>
                                         <td style="text-align: right">
                                             <?php if ($enr_status == 'C' || $enr_status == 'CA') { ?>
-                                                <span title="Original: $<?= number_format(($actual_amount * $provider_percentage / 100), 2) ?>">
+                                                <span title="Original: $<?= number_format(($actual_amount * $provider_percentage_sum / 100), 2) ?>">
                                                     $<?= number_format($provider_display_amount, 2) ?>
                                                 </span>
                                             <?php } else { ?>
