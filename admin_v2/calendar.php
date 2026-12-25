@@ -2064,7 +2064,7 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
 
         document.addEventListener('DOMContentLoaded', function() {
             //todayDate.setDate(todayDate.getDate() + 5);
-            //renderCalendar(todayDate);
+            renderCalendar(todayDate);
             //renderCalendar(new Date());
         });
 
