@@ -8,8 +8,15 @@ $DEFAULT_LOCATION_ID = $_SESSION['DEFAULT_LOCATION_ID'];
 
 $PK_ENROLLMENT_MASTER = $_POST['PK_ENROLLMENT_MASTER'];
 $enrollment_data = $db_account->Execute("SELECT PK_LOCATION, ENROLLMENT_ID FROM `DOA_ENROLLMENT_MASTER` WHERE `PK_ENROLLMENT_MASTER` = '$PK_ENROLLMENT_MASTER'");
+$billing_data = $db_account->Execute("SELECT SALES_TAX_PERCENT FROM `DOA_ENROLLMENT_BILLING` WHERE `PK_ENROLLMENT_MASTER` = '$PK_ENROLLMENT_MASTER'");
+if ($billing_data->RecordCount() > 0) {
+    $SALES_TAX = $billing_data->fields['SALES_TAX_PERCENT'];
+} else {
+    $SALES_TAX = $_POST['sales_tax_percentage'];
+}
+
 //$enrollment_number = $enrollment_data->fields['ENROLLMENT_ID'];
-$SALES_TAX = getSalesTax($enrollment_data->fields['PK_LOCATION']);
+//getSalesTax($enrollment_data->fields['PK_LOCATION']);
 ?>
 
 <div class="form-check border rounded-2 p-2 mb-2">
@@ -94,4 +101,5 @@ $SALES_TAX = getSalesTax($enrollment_data->fields['PK_LOCATION']);
             <span class="fw-semibold text-dark">$<?= number_format((float)$total, 2, '.', ''); ?></span>
         </div>
     <?php } ?>
+    <input type="hidden" name="SALES_TAX_PERCENT" value="<?= $SALES_TAX ?>">
 </div>

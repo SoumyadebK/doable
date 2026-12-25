@@ -173,7 +173,13 @@ $PUBLIC_API_KEY         = $payment_gateway_data->fields['PUBLIC_API_KEY'];
                                 <span class="text-dark TOTAL_AMOUNT_TEXT" readonly>$0.00</span>
                             </div>
                             <div class="totalamount p-1 rounded-2 d-inline-flex align-items-center f12 justify-content-between w-100">
-                                <span>Tax (<?= $SALES_TAX_PERCENT ?>%)</span>
+                                <span>Tax Percent</span>
+                                <span class="text-dark" readonly>
+                                    <input type="text" id="SALES_TAX_PERCENT" class="form-control" placeholder="Sales Tax Percent" style="text-align: right; width: 80px;" value="<?= $SALES_TAX_PERCENT ?>" onkeyup="calculateSalesTax(this)">
+                                </span>
+                            </div>
+                            <div class=" totalamount p-1 rounded-2 d-inline-flex align-items-center f12 justify-content-between w-100">
+                                <span>Tax</span>
                                 <span class="text-dark TAX_AMOUNT_TEXT" readonly>$0.00</span>
                             </div>
                             <hr class="my-1">
@@ -182,6 +188,7 @@ $PUBLIC_API_KEY         = $payment_gateway_data->fields['PUBLIC_API_KEY'];
                                 <span class="fw-bold text-dark GRAND_TOTAL_TEXT" readonly>$0.00</span>
                             </div>
                         <?php } else { ?>
+                            <input type="hidden" id="SALES_TAX_PERCENT" value="0">
                             <div class="totalamount p-1 rounded-2 d-inline-flex align-items-center f12 justify-content-between w-100">
                                 <span>Total Amount</span>
                                 <span class="fw-semibold text-dark TOTAL_AMOUNT_TEXT" readonly>$0.00</span>
@@ -1004,7 +1011,7 @@ if ($current_address != 'customer.php') {
 
     // Add delete functionality
     $(document).on('click', '.delete-package-service', function() {
-        let sales_tax_percentage = parseFloat(<?= $SALES_TAX_PERCENT ?>);
+        let sales_tax_percentage = $('#SALES_TAX_PERCENT').val(); //parseFloat(<?= $SALES_TAX_PERCENT ?>);
         $(this).closest('.service_code_area').remove();
 
         // Recalculate total
@@ -1026,6 +1033,20 @@ if ($current_address != 'customer.php') {
         $('.TOTAL_AMOUNT').val(total.toFixed(2));
     });
 
+    function calculateSalesTax(param) {
+        let sales_tax_percentage = $('#SALES_TAX_PERCENT').val();
+        let total = parseFloat($('.TOTAL_AMOUNT').val());
+
+        if (sales_tax_percentage > 0) {
+            let sales_tax_amount = (total * sales_tax_percentage) / 100;
+            $('.TAX_AMOUNT_TEXT').text('$' + sales_tax_amount.toFixed(2));
+            total += sales_tax_amount;
+            $('.GRAND_TOTAL_TEXT').text('$' + total.toFixed(2));
+        } else {
+            $('.TAX_AMOUNT_TEXT').text('$0.00');
+            $('.GRAND_TOTAL_TEXT').text('$' + total.toFixed(2));
+        }
+    }
 
 
     var service_counter = 20;
@@ -1268,7 +1289,7 @@ if ($current_address != 'customer.php') {
                     $('.TOTAL_AMOUNT_TEXT').text('$' + TOTAL_AMOUNT.toFixed(2));
                     $('.TOTAL_AMOUNT').val(TOTAL_AMOUNT.toFixed(2));
 
-                    let sales_tax_percentage = parseFloat(<?= $SALES_TAX_PERCENT ?>);
+                    let sales_tax_percentage = $('#SALES_TAX_PERCENT').val(); //parseFloat(<?= $SALES_TAX_PERCENT ?>);
                     if (sales_tax_percentage > 0) {
                         let sales_tax_amount = (TOTAL_AMOUNT * sales_tax_percentage) / 100;
                         $('.TAX_AMOUNT_TEXT').text('$' + sales_tax_amount.toFixed(2));
@@ -1393,7 +1414,7 @@ if ($current_address != 'customer.php') {
         $('.TOTAL_AMOUNT').val(TOTAL_AMOUNT.toFixed(2));
         $('.TOTAL_AMOUNT_TEXT').text('$' + TOTAL_AMOUNT.toFixed(2));
 
-        let sales_tax_percentage = parseFloat(<?= $SALES_TAX_PERCENT ?>);
+        let sales_tax_percentage = $('#SALES_TAX_PERCENT').val(); //parseFloat(<?= $SALES_TAX_PERCENT ?>);
         if (sales_tax_percentage > 0) {
             let sales_tax_amount = (TOTAL_AMOUNT * sales_tax_percentage) / 100;
             $('.TAX_AMOUNT_TEXT').text('$' + sales_tax_amount.toFixed(2));
@@ -1480,6 +1501,7 @@ if ($current_address != 'customer.php') {
 
     function goToPaymentTab() {
         let PK_ENROLLMENT_MASTER = $('.PK_ENROLLMENT_MASTER').val();
+        let sales_tax_percentage = $('#SALES_TAX_PERCENT').val();
 
         if (PK_ENROLLMENT_MASTER) {
             $.ajax({
@@ -1487,7 +1509,8 @@ if ($current_address != 'customer.php') {
                 url: "ajax/show_payment_tab.php",
                 type: 'POST',
                 data: {
-                    PK_ENROLLMENT_MASTER: PK_ENROLLMENT_MASTER
+                    PK_ENROLLMENT_MASTER: PK_ENROLLMENT_MASTER,
+                    sales_tax_percentage: sales_tax_percentage
                 },
                 success: function(data) {
                     $('#payment_tab_div').html(data);
@@ -1834,7 +1857,7 @@ if ($current_address != 'customer.php') {
     }
 
     function showSalesTax(TOTAL_BILL) {
-        let SALES_TAX_PERCENT = parseFloat(<?= $SALES_TAX_PERCENT ?>);
+        let SALES_TAX_PERCENT = $('#SALES_TAX_PERCENT').val(); //parseFloat(<?= $SALES_TAX_PERCENT ?>);
         if (SALES_TAX_PERCENT > 0) {
             let SUB_TOTAL = parseFloat(TOTAL_BILL) / (1 + SALES_TAX_PERCENT / 100);
             let sales_tax = parseFloat(TOTAL_BILL) - SUB_TOTAL;

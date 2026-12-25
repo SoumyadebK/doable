@@ -519,7 +519,7 @@ if ($TYPE == 'appointment') {
                     $status_data = $db_account->Execute("SELECT DOA_APPOINTMENT_STATUS.APPOINTMENT_STATUS, DOA_APPOINTMENT_STATUS.COLOR_CODE AS STATUS_COLOR, CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS NAME, DOA_APPOINTMENT_STATUS_HISTORY.TIME_STAMP FROM DOA_APPOINTMENT_STATUS_HISTORY LEFT JOIN $master_database.DOA_APPOINTMENT_STATUS AS DOA_APPOINTMENT_STATUS ON DOA_APPOINTMENT_STATUS.PK_APPOINTMENT_STATUS=DOA_APPOINTMENT_STATUS_HISTORY.PK_APPOINTMENT_STATUS LEFT JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USERS.PK_USER=DOA_APPOINTMENT_STATUS_HISTORY.PK_USER WHERE PK_APPOINTMENT_MASTER = '$_POST[PK_APPOINTMENT_MASTER]'");
                     $CHANGED_BY = '';
                     while (!$status_data->EOF) {
-                        echo "<p style='font-size: 10px; margin-bottom: 0;'>" . "(<span style='color: " . $status_data->fields['STATUS_COLOR'] . "'>" . $status_data->fields['APPOINTMENT_STATUS'] . "</span> by " . $status_data->fields['NAME'] . " at " . date('m-d-Y H:i:s A', strtotime($status_data->fields['TIME_STAMP'])) . ")</p>";
+                        echo "<p style='font-size: 10px; margin-bottom: 0;'>" . "(<span style='color: " . $status_data->fields['STATUS_COLOR'] . "'>" . $status_data->fields['APPOINTMENT_STATUS'] . "</span> by " . $status_data->fields['NAME'] . " at " . date('m-d-Y h:i:s A', strtotime($status_data->fields['TIME_STAMP'])) . ")</p>";
                         $status_data->MoveNext();
                     }
                     ?>
@@ -1096,7 +1096,7 @@ if ($TYPE == 'appointment') {
                 $status_data = $db_account->Execute("SELECT DOA_APPOINTMENT_STATUS.APPOINTMENT_STATUS, DOA_APPOINTMENT_STATUS.COLOR_CODE AS STATUS_COLOR, CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS NAME, DOA_APPOINTMENT_STATUS_HISTORY.TIME_STAMP FROM DOA_APPOINTMENT_STATUS_HISTORY LEFT JOIN $master_database.DOA_APPOINTMENT_STATUS AS DOA_APPOINTMENT_STATUS ON DOA_APPOINTMENT_STATUS.PK_APPOINTMENT_STATUS=DOA_APPOINTMENT_STATUS_HISTORY.PK_APPOINTMENT_STATUS LEFT JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USERS.PK_USER=DOA_APPOINTMENT_STATUS_HISTORY.PK_USER WHERE PK_APPOINTMENT_MASTER = '$_POST[PK_APPOINTMENT_MASTER]'");
                 $CHANGED_BY = '';
                 while (!$status_data->EOF) {
-                    echo "<p style='font-size: 10px; margin-bottom: 0;'>" . "(<span style='color: " . $status_data->fields['STATUS_COLOR'] . "'>" . $status_data->fields['APPOINTMENT_STATUS'] . "</span> by " . $status_data->fields['NAME'] . " at " . date('m-d-Y H:i:s A', strtotime($status_data->fields['TIME_STAMP'])) . ")</p>";
+                    echo "<p style='font-size: 10px; margin-bottom: 0;'>" . "(<span style='color: " . $status_data->fields['STATUS_COLOR'] . "'>" . $status_data->fields['APPOINTMENT_STATUS'] . "</span> by " . $status_data->fields['NAME'] . " at " . date('m-d-Y h:i:s A', strtotime($status_data->fields['TIME_STAMP'])) . ")</p>";
                     $status_data->MoveNext();
                 }
 

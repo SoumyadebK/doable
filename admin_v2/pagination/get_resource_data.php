@@ -6,6 +6,10 @@ global $master_database;
 
 $DEFAULT_LOCATION_ID = $_SESSION['DEFAULT_LOCATION_ID'];
 
+$utc_tz =  new DateTimeZone('UTC');
+$start_dt = new DateTime($_POST['START_DATE'], $utc_tz);
+$START_DATE = $start_dt->format('Y-m-d');
+
 $SERVICE_PROVIDER_ID = '';
 if (isset($_POST['selected_service_provider']) && $_POST['selected_service_provider'] != '') {
     $service_providers = implode(',', $_POST['selected_service_provider']);
@@ -37,8 +41,7 @@ while (!$service_provider_data->EOF) {
         ];
     } else {
         $PK_USER = $service_provider_data->fields['PK_USER'];
-        $DATE = date('Y-m-d', strtotime($_POST['START_DATE']));
-        $appt_exist = $db_account->Execute("SELECT AM.PK_APPOINTMENT_MASTER FROM DOA_APPOINTMENT_MASTER AM INNER JOIN DOA_APPOINTMENT_SERVICE_PROVIDER ASP ON ASP.PK_APPOINTMENT_MASTER = AM.PK_APPOINTMENT_MASTER WHERE ASP.PK_USER = '$PK_USER' AND AM.DATE = '$DATE' AND AM.ACTIVE = 1 AND AM.STATUS = 'A'");
+        $appt_exist = $db_account->Execute("SELECT AM.PK_APPOINTMENT_MASTER FROM DOA_APPOINTMENT_MASTER AM INNER JOIN DOA_APPOINTMENT_SERVICE_PROVIDER ASP ON ASP.PK_APPOINTMENT_MASTER = AM.PK_APPOINTMENT_MASTER WHERE ASP.PK_USER = '$PK_USER' AND AM.DATE = '$START_DATE' AND AM.ACTIVE = 1 AND AM.STATUS = 'A'");
         if ($appt_exist->RecordCount() > 0) {
             $resourceIdArray[] = [
                 'id' =>  $service_provider_data->fields['PK_USER'],

@@ -635,7 +635,9 @@ function saveEnrollmentBillingData($RESPONSE_DATA)
         $html_template = str_replace('{SCHEDULE_AMOUNT}', $RESPONSE_DATA['BALANCE_PAYABLE'], $html_template);
     }
 
-    $html_template = str_replace('{TAX_PERCENT}', number_format((float)getSalesTax($enrollment_details->fields['PK_LOCATION']), 2, '.', '') . '%', $html_template);
+    $TAX_PERCENTAGE = $RESPONSE_DATA['SALES_TAX_PERCENT'];
+
+    $html_template = str_replace('{TAX_PERCENT}', number_format((float)$TAX_PERCENTAGE, 2, '.', '') . '%', $html_template);
     $html_template = str_replace('{SALES_TAX}', number_format((float)$RESPONSE_DATA['sales_tax'], 2, '.', ''), $html_template);
     $html_template = str_replace('{DOWN_PAYMENTS}', number_format((float)$RESPONSE_DATA['DOWN_PAYMENT'], 2, '.', ''), $html_template);
 
@@ -662,7 +664,7 @@ function saveEnrollmentBillingData($RESPONSE_DATA)
     $ENROLLMENT_BILLING_DATA['BALANCE_PAYABLE'] = $RESPONSE_DATA['BALANCE_PAYABLE'];
     $ENROLLMENT_BILLING_DATA['SUB_TOTAL'] = $RESPONSE_DATA['sub_total'];
     $ENROLLMENT_BILLING_DATA['SALES_TAX'] = $RESPONSE_DATA['sales_tax'];
-    $ENROLLMENT_BILLING_DATA['SALES_TAX_PERCENT'] = getSalesTax($enrollment_details->fields['PK_LOCATION']);
+    $ENROLLMENT_BILLING_DATA['SALES_TAX_PERCENT'] = $TAX_PERCENTAGE; //getSalesTax($enrollment_details->fields['PK_LOCATION']);
     $ENROLLMENT_BILLING_DATA['TOTAL_AMOUNT'] = $RESPONSE_DATA['total_bill'];
     $ENROLLMENT_BILLING_DATA['PAYMENT_METHOD'] = $RESPONSE_DATA['PAYMENT_METHOD'];
     $ENROLLMENT_BILLING_DATA['PAYMENT_TERM'] = $RESPONSE_DATA['PAYMENT_TERM'];
@@ -682,7 +684,6 @@ function saveEnrollmentBillingData($RESPONSE_DATA)
     if ($ENROLLMENT_BILLING_DATA['SALES_TAX'] > 0) {
         $enrollment_service_data = $db_account->Execute("SELECT * FROM DOA_ENROLLMENT_SERVICE WHERE PK_ENROLLMENT_MASTER = " . $RESPONSE_DATA['PK_ENROLLMENT_MASTER']);
         while (!$enrollment_service_data->EOF) {
-            $TAX_PERCENTAGE = getSalesTax($enrollment_details->fields['PK_LOCATION']);
             $ENROLLMENT_SERVICE_UPDATE_DATA['SALES_TAX'] = $enrollment_service_data->fields['FINAL_AMOUNT'] * $TAX_PERCENTAGE / 100;
             db_perform_account('DOA_ENROLLMENT_SERVICE', $ENROLLMENT_SERVICE_UPDATE_DATA, 'update', " PK_ENROLLMENT_SERVICE =  " . $enrollment_service_data->fields['PK_ENROLLMENT_SERVICE']);
             $enrollment_service_data->MoveNext();
@@ -1517,8 +1518,12 @@ function saveLocationData($RESPONSE_DATA)
         $ABLE_TO_EDIT_PAYMENT_GATEWAY = $RESPONSE_DATA['ABLE_TO_EDIT_PAYMENT_GATEWAY'];
         unset($RESPONSE_DATA['ABLE_TO_EDIT_PAYMENT_GATEWAY']);
 
-        $LOCATION_DATA = $RESPONSE_DATA;
-        $LOCATION_DATA['PK_ACCOUNT_MASTER'] = $_SESSION['PK_ACCOUNT_MASTER'];
+        $LOCATION_UPDATE_DATA = $RESPONSE_DATA;
+        $LOCATION_UPDATE_DATA['PK_ACCOUNT_MASTER'] = $_SESSION['PK_ACCOUNT_MASTER'];
+
+        $PK_LOCATION = !empty($_GET['id']) ? $_GET['id'] : $RESPONSE_DATA['PK_LOCATION'];
+
+        $location_data = $db->Execute("SELECT * FROM DOA_LOCATION WHERE PK_LOCATION = '$PK_LOCATION'");
 
         // Handle file upload
         if (isset($_FILES['IMAGE_PATH']) && $_FILES['IMAGE_PATH']['name'] != '') {
@@ -1536,12 +1541,12 @@ function saveLocationData($RESPONSE_DATA)
             if ($extension == "gif" || $extension == "jpeg" || $extension == "pjpeg" || $extension == "png" || $extension == "jpg") {
                 $image_path = '../' . $upload_path . '/location_image/' . $file11;
                 move_uploaded_file($_FILES['IMAGE_PATH']['tmp_name'], $image_path);
-                $LOCATION_DATA['IMAGE_PATH'] = $image_path;
+                $LOCATION_UPDATE_DATA['IMAGE_PATH'] = $image_path;
             }
         }
 
         // Create enrollment directory
-        $LOCATION_CODE = trim($LOCATION_DATA['LOCATION_CODE']);
+        $LOCATION_CODE = trim($LOCATION_UPDATE_DATA['LOCATION_CODE']);
         if (!file_exists('../../' . $upload_path . '/enrollment_pdf/' . $LOCATION_CODE . '/')) {
             mkdir('../../' . $upload_path . '/enrollment_pdf/' . $LOCATION_CODE . '/', 0777, true);
             chmod('../../' . $upload_path . '/enrollment_pdf/' . $LOCATION_CODE . '/', 0777);
@@ -1592,7 +1597,7 @@ function saveLocationData($RESPONSE_DATA)
                 if ($return_data !== false && $err === '' && $httpCode >= 200 && $httpCode < 300) {
                     $focusbizResponse = json_decode($return_data);
                     if (is_object($focusbizResponse) && isset($focusbizResponse->ACCESS_TOKEN)) {
-                        $LOCATION_DATA['FOCUSBIZ_ACCESS_TOKEN'] = $focusbizResponse->ACCESS_TOKEN;
+                        $LOCATION_UPDATE_DATA['FOCUSBIZ_ACCESS_TOKEN'] = $focusbizResponse->ACCESS_TOKEN;
                     } else {
                         error_log('FocusBiz API: unexpected response: ' . $return_data);
                         echo json_encode(['success' => false, 'message' => 'FocusBiz API: unexpected response.' . $return_data]);
@@ -1605,9 +1610,9 @@ function saveLocationData($RESPONSE_DATA)
                 }
             }
         } else {
-            $LOCATION_DATA['FOCUSBIZ_ACCESS_TOKEN'] = NULL;
+            $LOCATION_UPDATE_DATA['FOCUSBIZ_ACCESS_TOKEN'] = NULL;
         }
-        unset($LOCATION_DATA['FOCUSBIZ_API_KEY_OLD']);
+        unset($LOCATION_UPDATE_DATA['FOCUSBIZ_API_KEY_OLD']);
 
         // Check if this is an update or insert
         $is_new = empty($RESPONSE_DATA['PK_LOCATION']) || (int)$RESPONSE_DATA['PK_LOCATION'] === 0;
@@ -1618,15 +1623,15 @@ function saveLocationData($RESPONSE_DATA)
                 exit;
             }
 
-            unset($LOCATION_DATA['PK_LOCATION']);
-            unset($LOCATION_DATA['terms_checkbox']);
+            unset($LOCATION_UPDATE_DATA['PK_LOCATION']);
+            unset($LOCATION_UPDATE_DATA['terms_checkbox']);
             // Insert new location
-            $LOCATION_DATA['ACTIVE'] = 1;
-            $LOCATION_DATA['CREATED_BY'] = $_SESSION['PK_USER'];
-            $LOCATION_DATA['CREATED_ON'] = date("Y-m-d H:i");
-            $LOCATION_DATA['NEXT_RENEWAL_DATE'] = date('Y-m-d', strtotime('+1 month', strtotime($LOCATION_DATA['CREATED_ON'])));
+            $LOCATION_UPDATE_DATA['ACTIVE'] = 1;
+            $LOCATION_UPDATE_DATA['CREATED_BY'] = $_SESSION['PK_USER'];
+            $LOCATION_UPDATE_DATA['CREATED_ON'] = date("Y-m-d H:i");
+            $LOCATION_UPDATE_DATA['NEXT_RENEWAL_DATE'] = date('Y-m-d', strtotime('+1 month', strtotime($LOCATION_UPDATE_DATA['CREATED_ON'])));
 
-            db_perform('DOA_LOCATION', $LOCATION_DATA, 'insert');
+            db_perform('DOA_LOCATION', $LOCATION_UPDATE_DATA, 'insert');
             $PK_LOCATION = $db->insert_ID();
 
             // After $PK_LOCATION is created and you know it was successful
@@ -1644,11 +1649,6 @@ function saveLocationData($RESPONSE_DATA)
                 db_perform('DOA_CONSENT_LOG', $CONSENT_DATA, 'insert');
             }
         } else {
-            // Update existing location
-            $PK_LOCATION = !empty($_GET['id']) ? $_GET['id'] : $RESPONSE_DATA['PK_LOCATION'];
-
-            $location_data = $db->Execute("SELECT * FROM DOA_LOCATION WHERE PK_LOCATION = '$PK_LOCATION'");
-
             // Prefer submitted values, fall back to saved
             $PAYMENT_GATEWAY_TYPE = $RESPONSE_DATA['PAYMENT_GATEWAY_TYPE'];
             $GATEWAY_MODE         = $RESPONSE_DATA['GATEWAY_MODE'];
@@ -1688,56 +1688,60 @@ function saveLocationData($RESPONSE_DATA)
             $PUBLIC_API_KEY         = $location_data->fields['PUBLIC_API_KEY'];
 
             if ($PAYMENT_GATEWAY_TYPE == 'Stripe') {
-                $LOCATION_DATA['SECRET_KEY'] = !empty($LOCATION_DATA['SECRET_KEY']) ? $LOCATION_DATA['SECRET_KEY'] : $SECRET_KEY;
-                $LOCATION_DATA['PUBLISHABLE_KEY'] = !empty($LOCATION_DATA['PUBLISHABLE_KEY']) ? $LOCATION_DATA['PUBLISHABLE_KEY'] : $PUBLISHABLE_KEY;
-                if (empty($LOCATION_DATA['SECRET_KEY']) || empty($LOCATION_DATA['PUBLISHABLE_KEY'])) {
+                $LOCATION_UPDATE_DATA['SECRET_KEY'] = !empty($LOCATION_UPDATE_DATA['SECRET_KEY']) ? $LOCATION_UPDATE_DATA['SECRET_KEY'] : $SECRET_KEY;
+                $LOCATION_UPDATE_DATA['PUBLISHABLE_KEY'] = !empty($LOCATION_UPDATE_DATA['PUBLISHABLE_KEY']) ? $LOCATION_UPDATE_DATA['PUBLISHABLE_KEY'] : $PUBLISHABLE_KEY;
+                if (empty($LOCATION_UPDATE_DATA['SECRET_KEY']) || empty($LOCATION_UPDATE_DATA['PUBLISHABLE_KEY'])) {
                     echo json_encode(['success' => false, 'message' => 'Stripe credentials are required.']);
                     exit;
                 }
             } elseif ($PAYMENT_GATEWAY_TYPE == 'Square') {
-                $LOCATION_DATA['ACCESS_TOKEN'] = !empty($RESPONSE_DATA['ACCESS_TOKEN']) ? $RESPONSE_DATA['ACCESS_TOKEN'] : $ACCESS_TOKEN;
-                $LOCATION_DATA['APP_ID'] = !empty($RESPONSE_DATA['APP_ID']) ? $RESPONSE_DATA['APP_ID'] : $SQUARE_APP_ID;
-                $LOCATION_DATA['LOCATION_ID'] = !empty($RESPONSE_DATA['LOCATION_ID']) ? $RESPONSE_DATA['LOCATION_ID'] : $SQUARE_LOCATION_ID;
-                if (empty($LOCATION_DATA['ACCESS_TOKEN']) || empty($LOCATION_DATA['APP_ID']) || empty($LOCATION_DATA['LOCATION_ID'])) {
+                $LOCATION_UPDATE_DATA['ACCESS_TOKEN'] = !empty($RESPONSE_DATA['ACCESS_TOKEN']) ? $RESPONSE_DATA['ACCESS_TOKEN'] : $ACCESS_TOKEN;
+                $LOCATION_UPDATE_DATA['APP_ID'] = !empty($RESPONSE_DATA['APP_ID']) ? $RESPONSE_DATA['APP_ID'] : $SQUARE_APP_ID;
+                $LOCATION_UPDATE_DATA['LOCATION_ID'] = !empty($RESPONSE_DATA['LOCATION_ID']) ? $RESPONSE_DATA['LOCATION_ID'] : $SQUARE_LOCATION_ID;
+                if (empty($LOCATION_UPDATE_DATA['ACCESS_TOKEN']) || empty($LOCATION_UPDATE_DATA['APP_ID']) || empty($LOCATION_UPDATE_DATA['LOCATION_ID'])) {
                     echo json_encode(['success' => false, 'message' => 'Square credentials are required.']);
                     exit;
                 }
             } elseif ($PAYMENT_GATEWAY_TYPE == 'Authorized.net') {
-                $LOCATION_DATA['LOGIN_ID'] = !empty($RESPONSE_DATA['LOGIN_ID']) ? $RESPONSE_DATA['LOGIN_ID'] : $LOGIN_ID;
-                $LOCATION_DATA['TRANSACTION_KEY'] = !empty($RESPONSE_DATA['TRANSACTION_KEY']) ? $RESPONSE_DATA['TRANSACTION_KEY'] : $TRANSACTION_KEY;
-                $LOCATION_DATA['AUTHORIZE_CLIENT_KEY'] = !empty($RESPONSE_DATA['AUTHORIZE_CLIENT_KEY']) ? $RESPONSE_DATA['AUTHORIZE_CLIENT_KEY'] : $AUTHORIZE_CLIENT_KEY;
-                if (empty($LOCATION_DATA['LOGIN_ID']) || empty($LOCATION_DATA['TRANSACTION_KEY']) || empty($LOCATION_DATA['AUTHORIZE_CLIENT_KEY'])) {
+                $LOCATION_UPDATE_DATA['LOGIN_ID'] = !empty($RESPONSE_DATA['LOGIN_ID']) ? $RESPONSE_DATA['LOGIN_ID'] : $LOGIN_ID;
+                $LOCATION_UPDATE_DATA['TRANSACTION_KEY'] = !empty($RESPONSE_DATA['TRANSACTION_KEY']) ? $RESPONSE_DATA['TRANSACTION_KEY'] : $TRANSACTION_KEY;
+                $LOCATION_UPDATE_DATA['AUTHORIZE_CLIENT_KEY'] = !empty($RESPONSE_DATA['AUTHORIZE_CLIENT_KEY']) ? $RESPONSE_DATA['AUTHORIZE_CLIENT_KEY'] : $AUTHORIZE_CLIENT_KEY;
+                if (empty($LOCATION_UPDATE_DATA['LOGIN_ID']) || empty($LOCATION_UPDATE_DATA['TRANSACTION_KEY']) || empty($LOCATION_UPDATE_DATA['AUTHORIZE_CLIENT_KEY'])) {
                     echo json_encode(['success' => false, 'message' => 'Authorize.net credentials are required.']);
                     exit;
                 }
             } elseif ($PAYMENT_GATEWAY_TYPE == 'Clover') {
-                $LOCATION_DATA['MERCHANT_ID'] = !empty($RESPONSE_DATA['MERCHANT_ID']) ? $RESPONSE_DATA['MERCHANT_ID'] : $MERCHANT_ID;
-                $LOCATION_DATA['API_KEY'] = !empty($RESPONSE_DATA['API_KEY']) ? $RESPONSE_DATA['API_KEY'] : $API_KEY;
-                $LOCATION_DATA['PUBLIC_API_KEY'] = !empty($RESPONSE_DATA['PUBLIC_API_KEY']) ? $RESPONSE_DATA['PUBLIC_API_KEY'] : $PUBLIC_API_KEY;
-                if (empty($LOCATION_DATA['MERCHANT_ID']) || empty($LOCATION_DATA['API_KEY']) || empty($LOCATION_DATA['PUBLIC_API_KEY'])) {
+                $LOCATION_UPDATE_DATA['MERCHANT_ID'] = !empty($RESPONSE_DATA['MERCHANT_ID']) ? $RESPONSE_DATA['MERCHANT_ID'] : $MERCHANT_ID;
+                $LOCATION_UPDATE_DATA['API_KEY'] = !empty($RESPONSE_DATA['API_KEY']) ? $RESPONSE_DATA['API_KEY'] : $API_KEY;
+                $LOCATION_UPDATE_DATA['PUBLIC_API_KEY'] = !empty($RESPONSE_DATA['PUBLIC_API_KEY']) ? $RESPONSE_DATA['PUBLIC_API_KEY'] : $PUBLIC_API_KEY;
+                if (empty($LOCATION_UPDATE_DATA['MERCHANT_ID']) || empty($LOCATION_UPDATE_DATA['API_KEY']) || empty($LOCATION_UPDATE_DATA['PUBLIC_API_KEY'])) {
                     echo json_encode(['success' => false, 'message' => 'Clover credentials are required.']);
                     exit;
                 }
             } elseif ($PAYMENT_GATEWAY_TYPE == 'None') {
-                $LOCATION_DATA['SECRET_KEY'] = NULL;
-                $LOCATION_DATA['PUBLISHABLE_KEY'] = NULL;
-                $LOCATION_DATA['ACCESS_TOKEN'] = NULL;
-                $LOCATION_DATA['APP_ID'] = NULL;
-                $LOCATION_DATA['LOCATION_ID'] = NULL;
-                $LOCATION_DATA['LOGIN_ID'] = NULL;
-                $LOCATION_DATA['TRANSACTION_KEY'] = NULL;
-                $LOCATION_DATA['AUTHORIZE_CLIENT_KEY'] = NULL;
-                $LOCATION_DATA['MERCHANT_ID'] = NULL;
-                $LOCATION_DATA['API_KEY'] = NULL;
-                $LOCATION_DATA['PUBLIC_API_KEY'] = NULL;
+                $LOCATION_UPDATE_DATA['SECRET_KEY'] = NULL;
+                $LOCATION_UPDATE_DATA['PUBLISHABLE_KEY'] = NULL;
+                $LOCATION_UPDATE_DATA['ACCESS_TOKEN'] = NULL;
+                $LOCATION_UPDATE_DATA['APP_ID'] = NULL;
+                $LOCATION_UPDATE_DATA['LOCATION_ID'] = NULL;
+                $LOCATION_UPDATE_DATA['LOGIN_ID'] = NULL;
+                $LOCATION_UPDATE_DATA['TRANSACTION_KEY'] = NULL;
+                $LOCATION_UPDATE_DATA['AUTHORIZE_CLIENT_KEY'] = NULL;
+                $LOCATION_UPDATE_DATA['MERCHANT_ID'] = NULL;
+                $LOCATION_UPDATE_DATA['API_KEY'] = NULL;
+                $LOCATION_UPDATE_DATA['PUBLIC_API_KEY'] = NULL;
+            }
+
+            if (empty($LOCATION_UPDATE_DATA['SMTP_PASSWORD'])) {
+                unset($LOCATION_UPDATE_DATA['SMTP_PASSWORD']);
             }
 
             // Validation passed, so assign and save
-            $LOCATION_DATA = array_merge($LOCATION_DATA ?? [], $creds);
-            $LOCATION_DATA['EDITED_BY'] = $_SESSION['PK_USER'];
-            $LOCATION_DATA['EDITED_ON'] = date("Y-m-d H:i");
+            $LOCATION_UPDATE_DATA = array_merge($LOCATION_UPDATE_DATA ?? [], $creds);
+            $LOCATION_UPDATE_DATA['EDITED_BY'] = $_SESSION['PK_USER'];
+            $LOCATION_UPDATE_DATA['EDITED_ON'] = date("Y-m-d H:i");
 
-            db_perform('DOA_LOCATION', $LOCATION_DATA, 'update', " PK_LOCATION = '$PK_LOCATION'");
+            db_perform('DOA_LOCATION', $LOCATION_UPDATE_DATA, 'update', " PK_LOCATION = '$PK_LOCATION'");
         }
 
         $response['success'] = true;

@@ -2224,7 +2224,7 @@ if (isset($_POST['FUNCTION_NAME']) && $_POST['FUNCTION_NAME'] == 'saveFAQSetting
                                                             </div>
                                                             <div class="form-group-modern">
                                                                 <label class="form-label">SMTP Password</label>
-                                                                <input type="password" class="form-control-modern" name="SMTP_PASSWORD" id="SMTP_PASSWORD" value="<?= htmlspecialchars($SMTP_PASSWORD) ?>">
+                                                                <input type="password" class="form-control-modern" name="SMTP_PASSWORD" id="SMTP_PASSWORD" placeholder="********">
                                                             </div>
                                                         </div>
                                                         <div class="form-actions" style="border-top: none; padding-top: 0px; float: right;">
