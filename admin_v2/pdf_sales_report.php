@@ -375,14 +375,20 @@ foreach ($resultsArray as $key => $result) {
                                     // Get executive information
                                     $executive = $db->Execute("SELECT CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS EXECUTIVE FROM DOA_USERS WHERE PK_USER = " . $row->fields['ENROLLMENT_BY_ID']);
 
-                                    // Get service providers for this enrollment
+                                    // Get service providers for this enrollment — filter to selected teacher(s) only
+                                    $provider_filter_sql = '';
+                                    if (!empty($service_provider_id) && $service_provider_id != '0') {
+                                        $provider_filter_sql = " AND DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID IN (" . $service_provider_id . ") ";
+                                    }
                                     $results = $db_account->Execute(
                                         "SELECT 
                                             CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS SERVICE_PROVIDER, 
                                             SERVICE_PROVIDER_PERCENTAGE 
                                         FROM DOA_ENROLLMENT_SERVICE_PROVIDER 
                                         LEFT JOIN $master_database.DOA_USERS AS DOA_USERS ON DOA_USERS.PK_USER = DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID 
-                                        WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $row->fields['PK_ENROLLMENT_MASTER']
+                                        WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $row->fields['PK_ENROLLMENT_MASTER'] . "
+                                        $provider_filter_sql
+                                        ORDER BY DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID ASC"
                                     );
 
                                     $resultsArray = [];
@@ -396,7 +402,7 @@ foreach ($resultsArray as $key => $result) {
                                         $results->MoveNext();
                                     }
 
-                                    // Calculate totals using the sum of all teachers' percentages
+                                    // Calculate totals using the sum of SELECTED teachers' percentages
                                     if ($enr_status == 'C' || $enr_status == 'CA') {
                                         $service_provider_total -= ($actual_amount * $provider_percentage_sum / 100);
                                         $service_provider_total += ($cancel_amount * $provider_percentage_sum / 100);

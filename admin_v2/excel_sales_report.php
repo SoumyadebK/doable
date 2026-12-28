@@ -93,8 +93,8 @@ $objWriter         = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007')
 $objPHPExcel->getActiveSheet()->getColumnDimension("A")->setWidth(18);
 $objPHPExcel->getActiveSheet()->getColumnDimension("B")->setWidth(18);
 $objPHPExcel->getActiveSheet()->getColumnDimension("C")->setWidth(18);
-$objPHPExcel->getActiveSheet()->getColumnDimension("D")->setWidth(18);
-$objPHPExcel->getActiveSheet()->getColumnDimension("E")->setWidth(18);
+$objPHPExcel->getActiveSheet()->getColumnDimension("D")->setWidth(22);
+$objPHPExcel->getActiveSheet()->getColumnDimension("E")->setWidth(22);
 $objPHPExcel->getActiveSheet()->getColumnDimension("F")->setWidth(22);
 $objPHPExcel->getActiveSheet()->getColumnDimension("G")->setWidth(20);
 $objPHPExcel->getActiveSheet()->getColumnDimension("H")->setWidth(22);
@@ -350,7 +350,11 @@ while (!$row->EOF) {
 
     $executive = $db->Execute("SELECT CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS EXECUTIVE FROM DOA_USERS WHERE PK_USER = " . $row->fields['ENROLLMENT_BY_ID']);
 
-    // ---- SERVICE PROVIDERS: stable order, collect names, sum every teacher's share ----
+    // ---- SERVICE PROVIDERS: stable order, collect names, sum ONLY selected teacher(s)' share ----
+    $provider_filter_sql = '';
+    if (!empty($service_provider_id) && $service_provider_id != '0') {
+        $provider_filter_sql = " AND DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID IN (" . $service_provider_id . ") ";
+    }
     $results = $db_account->Execute("
                                     SELECT 
                                         CONCAT(DOA_USERS.FIRST_NAME, ' ', DOA_USERS.LAST_NAME) AS SERVICE_PROVIDER, 
@@ -360,6 +364,7 @@ while (!$row->EOF) {
                                     LEFT JOIN $master_database.DOA_USERS AS DOA_USERS 
                                         ON DOA_USERS.PK_USER = DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID 
                                     WHERE DOA_ENROLLMENT_SERVICE_PROVIDER.PK_ENROLLMENT_MASTER = " . $row->fields['PK_ENROLLMENT_MASTER'] . "
+                                    $provider_filter_sql
                                     ORDER BY DOA_ENROLLMENT_SERVICE_PROVIDER.SERVICE_PROVIDER_ID ASC
                                 ");
 
