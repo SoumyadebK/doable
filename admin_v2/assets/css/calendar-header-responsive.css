@@ -1,0 +1,92 @@
+/* Responsive calendar header. Load AFTER your existing CSS and SumoSelect CSS. */
+
+.calendar-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Let the form's controls wrap together with the other header items */
+.calendar-header #search_form { display: contents; }
+
+/* gap handles spacing, so remove the old margins */
+.calendar-header > *,
+.calendar-header #search_form > * { margin: 0 !important; }
+
+.calendar-header .chip,
+.calendar-header .btn-new,
+.calendar-header .view-toggle {
+    box-sizing: border-box;
+    height: 37px !important;
+    white-space: nowrap;
+}
+
+.calendar-header .date-chip { width: 240px; min-width: 0 !important; }
+.calendar-header #STATUS_CODE { width: 170px; min-width: 0 !important; }
+.calendar-header #APPOINTMENT_TYPE { width: 230px; min-width: 0 !important; }
+
+/* Staff picker */
+.calendar-header .provider-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    min-width: 0;
+}
+.calendar-header .staff-avatars { display: flex; flex-shrink: 0; }
+.calendar-header .provider-chip .SumoSelect { flex: 1; min-width: 130px; }
+.calendar-header .provider-chip .SumoSelect > .CaptionCont { width: 100%; border: 0; }
+.calendar-header .staff-avatar-me { flex-shrink: 0; }
+
+/* Bootstrap's col-md-1 is too narrow for "Show Standing" */
+.calendar-header > .col-md-1 {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: none;
+    padding: 0;
+}
+
+.calendar-header .view-toggle { display: flex; margin-left: auto !important; }
+
+/* Tablet */
+@media (max-width: 1199px) {
+    .calendar-header .date-chip { width: 220px; }
+    .calendar-header #APPOINTMENT_TYPE { width: 200px; }
+    .calendar-header .staff-avatars { display: none; }
+}
+
+/* Phone: 6-column grid */
+@media (max-width: 767px) {
+    .calendar-header {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .calendar-header .chip,
+    .calendar-header .btn-new,
+    .calendar-header .view-toggle { width: 100% !important; min-width: 0 !important; }
+
+    /* Row 1: Today, arrows, view switch */
+    .calendar-header #toDay { grid-column: span 2; order: 1; }
+    .calendar-header #prevDay,
+    .calendar-header #nextDay { order: 2; }
+    .calendar-header .view-toggle { grid-column: span 2; order: 3; }
+    .calendar-header .view-btn-icon { flex: 1; }
+
+    /* Row 2: date */
+    .calendar-header .date-chip { grid-column: 1 / -1; order: 4; }
+
+    /* Row 3: staff + my avatar */
+    .calendar-header .provider-chip { grid-column: span 5; order: 5; }
+    .calendar-header .staff-avatar-me { order: 6; justify-self: center; }
+
+    /* Row 4: filters */
+    .calendar-header #STATUS_CODE,
+    .calendar-header #APPOINTMENT_TYPE { grid-column: span 3; order: 7; }
+
+    /* Row 5: actions */
+    .calendar-header > .col-md-1 { grid-column: span 3; order: 8; width: 100%; }
+    .calendar-header #openDrawer { grid-column: span 3; order: 9; }
+}
