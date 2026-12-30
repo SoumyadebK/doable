@@ -846,7 +846,8 @@ function firstSundayOfYear($year)
                                                 $weekly_renewal_sales = $db_account->Execute("SELECT SUM(FINAL_AMOUNT) AS SALES FROM `DOA_ENROLLMENT_SERVICE` LEFT JOIN DOA_SERVICE_CODE ON DOA_ENROLLMENT_SERVICE.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE LEFT JOIN DOA_ENROLLMENT_MASTER ON DOA_ENROLLMENT_SERVICE.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER WHERE DOA_ENROLLMENT_MASTER.PK_LOCATION IN (" . $_SESSION['DEFAULT_LOCATION_ID'] . ") AND DOA_ENROLLMENT_MASTER.IS_IMPORTED = 0 AND PK_ENROLLMENT_TYPE = 13 AND ENROLLMENT_ID NOT LIKE '%MISC%' AND ENROLLMENT_DATE BETWEEN $weekly_date_condition");
 
                                                 // T>=S guards for week
-                                                $w_t1  = max((int)($weekly_pre_original_tried->fields['TRIED'] ?? 0), (int)($weekly_pre_original_sold->fields['SOLD'] ?? 0));
+                                                // 1st Enrollment T = Booked count for the week (NOT enrollment tried count)
+                                                $w_t1  = max((int)($weekly_booked_data->fields['BOOKED_COUNT'] ?? 0), (int)($weekly_pre_original_sold->fields['SOLD'] ?? 0));
                                                 $w_t2  = max((int)($weekly_original_tried->fields['TRIED'] ?? 0),     (int)($weekly_original_sold->fields['SOLD'] ?? 0));
                                                 $w_t3  = max((int)($weekly_extension_tried->fields['TRIED'] ?? 0),    (int)($weekly_extension_sold->fields['SOLD'] ?? 0));
                                                 $w_t4  = max((int)($weekly_renewal_tried->fields['TRIED'] ?? 0),      (int)($weekly_renewal_sold->fields['SOLD'] ?? 0));
