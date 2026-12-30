@@ -89,7 +89,7 @@ function triggerCampaign($PK_MARKET_CAMPAIGN)
                 $MESSAGE = str_replace(array_keys($replacements), array_values($replacements), $saved_message);
 
                 if (in_array('email', $REMINDER_TYPES)) {
-                    sendEmail($PK_LOCATION, $MESSAGE, $EMAIL_ID, $LOCATION_NAME, $SUBJECT);
+                    sendCampaignEmail($PK_LOCATION, $MESSAGE, $EMAIL_ID, $LOCATION_NAME, $SUBJECT);
                 }
                 if (in_array('text', $REMINDER_TYPES)) {
                     sendTextMessage($PK_LOCATION, $MESSAGE, $PHONE);
@@ -118,7 +118,7 @@ function triggerCampaign($PK_MARKET_CAMPAIGN)
                 $MESSAGE = str_replace(array_keys($replacements), array_values($replacements), $saved_message);
 
                 if (in_array('email', $REMINDER_TYPES)) {
-                    sendEmail($PK_LOCATION, $MESSAGE, $EMAIL_ID, $LOCATION_NAME, $SUBJECT);
+                    sendCampaignEmail($PK_LOCATION, $MESSAGE, $EMAIL_ID, $LOCATION_NAME, $SUBJECT);
                 }
                 if (in_array('text', $REMINDER_TYPES)) {
                     sendTextMessage($PK_LOCATION, $MESSAGE, $PHONE);
@@ -160,7 +160,7 @@ function triggerCampaign($PK_MARKET_CAMPAIGN)
                 $MESSAGE = str_replace(array_keys($replacements), array_values($replacements), $saved_message);
 
                 if (in_array('email', $REMINDER_TYPES)) {
-                    sendEmail($PK_LOCATION, $MESSAGE, $EMAIL_ID, $LOCATION_NAME, $SUBJECT);
+                    sendCampaignEmail($PK_LOCATION, $MESSAGE, $EMAIL_ID, $LOCATION_NAME, $SUBJECT);
                 }
                 if (in_array('text', $REMINDER_TYPES)) {
                     sendTextMessage($PK_LOCATION, $MESSAGE, $PHONE);
@@ -172,7 +172,7 @@ function triggerCampaign($PK_MARKET_CAMPAIGN)
     }
 }
 
-function sendEmail($PK_LOCATION, $MESSAGE, $EMAIL_ID, $LOCATION_NAME, $SUBJECT)
+function sendCampaignEmail($PK_LOCATION, $MESSAGE, $EMAIL_ID, $LOCATION_NAME, $SUBJECT)
 {
     $locationSmtpSetting = getLocationSmtpSetting($PK_LOCATION);
 
@@ -187,7 +187,7 @@ function sendEmail($PK_LOCATION, $MESSAGE, $EMAIL_ID, $LOCATION_NAME, $SUBJECT)
     $SUBJECT = html_entity_decode(strip_tags((string)$SUBJECT), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $SUBJECT = trim(preg_replace('/\s+/', ' ', $SUBJECT));
     if ($SUBJECT === '') {
-        error_log("sendEmail: empty subject for location $PK_LOCATION");
+        error_log("sendCampaignEmail: empty subject for location $PK_LOCATION");
         $SUBJECT = '(No subject)'; // or return false if you'd rather block it
     }
 
