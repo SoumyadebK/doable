@@ -143,9 +143,6 @@ if ($APPOINTMENT_TYPE == 'group_class') {
         }
     }
 
-
-
-
     $PK_APPOINTMENT_STATUS = $_POST['PK_APPOINTMENT_STATUS_NEW'] ?? $_POST['PK_APPOINTMENT_STATUS_OLD'];
     $START_TIME = $_POST['START_TIME'];
 
@@ -298,7 +295,8 @@ if ($APPOINTMENT_TYPE == 'group_class') {
 
     $return_data = array(
         'status' => 'success',
-        'message' => 'Appointment updated successfully.'
+        'message' => 'Appointment updated successfully.',
+        'date' => date("m/d/Y", strtotime($APPOINTMENT_DATA['DATE'])),
     );
     echo json_encode($return_data);
 }

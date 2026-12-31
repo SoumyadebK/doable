@@ -84,7 +84,7 @@ if ($REPEAT == 'Daily') {
 }
 
 if ($REPEAT == 'Weekly') {
-    $TOTAL_APPOINTMENT_TO_CREATE = (isset($_POST['END_AFTER'])) ? $_POST['END_AFTER'] : 1;
+    $TOTAL_APPOINTMENT_TO_CREATE = (isset($_POST['END_AFTER']) && !empty($_POST['END_AFTER'])) ? $_POST['END_AFTER'] : 1;
 } else {
     $TOTAL_APPOINTMENT_TO_CREATE = (isset($_POST['OCCURRENCE_AFTER']) && $REPEAT == 'Custom') ? $_POST['OCCURRENCE_AFTER'] : count($SPECIAL_APPOINTMENT_DATE_ARRAY);
 }

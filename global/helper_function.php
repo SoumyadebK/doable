@@ -1661,80 +1661,205 @@ function getSessionCost($finalAmount, $totalSessions, $sessionNumber)
 
 function sendEmail($PK_LOCATION, $to_email, $receiver_name, $subject, $body)
 {
-
+    global $db;
+    global $db_account;
     require_once('phpmailer/class.phpmailer.php');
 
-    $locationSmtpSetting = getLocationSmtpSetting($PK_LOCATION);
-
-    $locationName = $locationSmtpSetting['LOCATION_NAME'];
-    $hostname = $locationSmtpSetting['SMTP_HOST'];
-    $port = $locationSmtpSetting['SMTP_PORT'];
-    $userName = $locationSmtpSetting['SMTP_USERNAME'];
-    $SendingPwd = $locationSmtpSetting['SMTP_PASSWORD'];
-
-
-    $mail = new PHPMailer();
-    $mail->IsSMTP();
-    $mail->SMTPDebug = 0;
-    $mail->Debugoutput = 'html';
-    $mail->IsHTML(true);
-    $mail->Host = $hostname;
-    $mail->Port = $port;
-    $mail->SMTPSecure = ($port == 465) ? 'ssl' : 'tls';
-    $mail->SMTPAuth = true;
-    $mail->Username = $userName;
-    $mail->Password = $SendingPwd;
-    $mail->setFrom($userName, $locationName);
-    $mail->addAddress($to_email, $receiver_name);
-    $mail->Subject = $subject;
-    $mail->IsHTML(true);
-
-    $mail->Body = $body;
+    $isError = 0;
+    $errorMessage = '';
 
     try {
-        if ($mail->Send()) {
-            $return_data['status'] = 'success';
-            $return_data['message'] = "Email sent successfully to $to_email";
-        } else {
-            $return_data['status'] = 'error';
-            $return_data['message'] = "Email sending failed to $to_email";
+        $smtp = getLocationSmtpSetting($PK_LOCATION);
+        if (empty($smtp['SMTP_HOST']) || empty($smtp['SMTP_USERNAME'])) {
+            throw new Exception('SMTP settings not configured for this location');
         }
-    } catch (phpmailerException $e) {
-        $return_data['status'] = 'error';
-        $return_data['message'] = "Error : " . $e->getMessage();
+
+        $mail = new PHPMailer(true); // true = throw exceptions
+        $mail->isSMTP();
+        $mail->SMTPDebug  = 0;
+        $mail->Host       = $smtp['SMTP_HOST'];
+        $mail->Port       = (int) $smtp['SMTP_PORT'];
+        $mail->SMTPSecure = ($mail->Port === 465) ? 'ssl' : 'tls';
+        $mail->SMTPAuth   = true;
+        $mail->Username   = $smtp['SMTP_USERNAME'];
+        $mail->Password   = $smtp['SMTP_PASSWORD'];
+        $mail->Timeout    = 30;
+        $mail->CharSet    = 'UTF-8';
+
+        $mail->setFrom($smtp['SMTP_USERNAME'], $smtp['LOCATION_NAME']);
+        $mail->addAddress($to_email, $receiver_name); // throws if address is invalid
+        $mail->isHTML(true);
+        $mail->Subject = $subject;
+        $mail->Body    = $body;
+        $mail->AltBody = strip_tags($body);
+
+        $mail->send();
+    } catch (\Throwable $e) {
+        $isError = 1;
+        $errorMessage = $e->getMessage();
     }
-    return $return_data;
+
+    $db_account->Execute(
+        "INSERT INTO DOA_EMAIL_LOG
+            (IS_ERROR, ERROR_MESSAGE, PK_LOCATION, PK_USER_MASTER, EMAIL_ID, SUBJECT, MESSAGE, TRIGGER_TIME)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [$isError, $errorMessage, $PK_LOCATION, 0, $to_email, $subject, $body, date('Y-m-d H:i:s')]
+    );
+
+    return [
+        'status'  => $isError ? 'error' : 'success',
+        'message' => $isError
+            ? "We couldn't send the email. Please try again later or contact support."
+            : "Email sent successfully to $to_email",
+    ];
 }
 
-function sendSMS($PK_LOCATION, $to_phone, $message)
+
+function sendSMS($PK_LOCATION, $to_phone, $message, $PK_USER_MASTER = 0)
 {
     global $db;
+    global $db_account;
 
-    [$SID, $TOKEN, $TWILIO_PHONE_NO] = getTwilioSettingData($PK_LOCATION);
+    $isError = 0;
+    $errorMessage = '';
+
     try {
-        $client = new Client($SID, $TOKEN);
-        $response = $client->messages->create(
-            '+1' . $to_phone,
-            [
-                'from' => $TWILIO_PHONE_NO,
-                'body' => $message //$msg->fields['CONTENT']
-            ]
-        );
-        $IS_ERROR = 0;
-        $ERROR_MESSAGE = '';
-    } catch (\Twilio\Exceptions\TwilioException $e) {
-        //echo 'Error : ' . $e->getMessage() . "<br>";
-        $IS_ERROR = 1;
-        $ERROR_MESSAGE = $e->getMessage();
-    } finally {
-        $PK_LOCATION = $PK_LOCATION;
-        $PK_USER_MASTER = 0;
-        $PHONE_NUMBER = $to_phone;
-        $MESSAGE = $message;
-        $TRIGGER_TIME = date('Y-m-d H:i:s');
-        $db->Execute("INSERT INTO DOA_SMS_LOG (IS_ERROR, ERROR_MESSAGE, PK_LOCATION, PK_USER_MASTER, PHONE_NUMBER, MESSAGE, TRIGGER_TIME) VALUES ($IS_ERROR, '" . addslashes($ERROR_MESSAGE) . "', $PK_LOCATION, $PK_USER_MASTER, '$PHONE_NUMBER', '" . addslashes($MESSAGE) . "', '$TRIGGER_TIME')");
+        // Normalize US/Canada numbers
+        $digits = preg_replace('/\D/', '', (string) $to_phone);
+        if (strlen($digits) === 10) {
+            $digits = '1' . $digits;
+        }
+        if (strlen($digits) !== 11 || $digits[0] !== '1') {
+            throw new InvalidArgumentException('Invalid phone number');
+        }
+        if (trim((string) $message) === '') {
+            throw new InvalidArgumentException('Message is empty');
+        }
+
+        [$sid, $token, $from] = getTwilioSettingData($PK_LOCATION);
+
+        $client = new \Twilio\Rest\Client($sid, $token);
+        $client->messages->create('+' . $digits, [
+            'from' => $from,
+            'body' => $message,
+        ]);
+    } catch (\Throwable $e) {
+        $isError = 1;
+        $errorMessage = $e->getMessage();
     }
-    return $IS_ERROR;
+
+    $db_account->Execute("INSERT INTO DOA_SMS_LOG (IS_ERROR, ERROR_MESSAGE, PK_LOCATION, PK_USER_MASTER, PHONE_NUMBER, MESSAGE, TRIGGER_TIME) VALUES (" . (int)$isError . ", '" . addslashes($errorMessage) . "', " . (int)$PK_LOCATION . ", $PK_USER_MASTER, '" . addslashes($to_phone) . "', '" . addslashes($message) . "', '" . date('Y-m-d H:i:s') . "')");
+
+    return $isError;
+}
+
+
+function sendAppointmentCreationText($PK_APPOINTMENT_MASTER)
+{
+    global $db, $db_account;
+
+    $appointment = getAppointmentDetails($PK_APPOINTMENT_MASTER);
+    if (!$appointment) {
+        return;
+    }
+    $data = $appointment->fields;
+    $PK_LOCATION = (int) $data['PK_LOCATION'];
+
+    $template = $db_account->Execute("SELECT CONTENT FROM DOA_SMS_TEMPLATE WHERE PK_LOCATION = $PK_LOCATION AND TEMPLATE_NAME = 'APPOINTMENT_CREATION' AND ACTIVE = 1");
+    if ($template->RecordCount() == 0) {
+        return;
+    }
+
+    // Turn "12,15" into safe integers
+    $toIds = $toIds = function ($list) {
+        return implode(',', array_map('intval', explode(',', (string) $list))) ?: '0';
+    };
+    $customerIds = $toIds($data['CUSTOMER_ID']);
+    $providerIds = $toIds($data['SERVICE_PROVIDER_ID']);
+
+    $providers = $db->Execute("SELECT GROUP_CONCAT(CONCAT(FIRST_NAME, ' ', LAST_NAME) SEPARATOR ', ') AS NAME FROM DOA_USERS WHERE PK_USER IN ($providerIds)");
+
+    $location = $db->Execute("SELECT c.CORPORATION_NAME, l.LOCATION_NAME FROM DOA_CORPORATION c INNER JOIN DOA_LOCATION l ON c.PK_CORPORATION = l.PK_CORPORATION WHERE l.PK_LOCATION = $PK_LOCATION");
+
+    $common = [
+        'Service Provider Name' => $providers->fields['NAME'] ?? '',
+        'Corporation Name'      => $location->fields['CORPORATION_NAME'] ?? '',
+        'Location'              => $location->fields['LOCATION_NAME'] ?? '',
+        'Course Name'           => $data['SERVICE_NAME'],
+        'Date'                  => date('m/d/Y', strtotime($data['DATE'])),
+        'Time'                  => date('g:i A', strtotime($data['START_TIME'])),
+    ];
+
+    $customers = $db->Execute("SELECT CONCAT(u.FIRST_NAME, ' ', u.LAST_NAME) AS NAME, u.USER_NAME, u.PHONE, m.PK_USER_MASTER FROM DOA_USERS u INNER JOIN DOA_USER_MASTER m ON u.PK_USER = m.PK_USER WHERE m.PK_USER_MASTER IN ($customerIds)");
+
+    while (!$customers->EOF) {
+        if (!empty($customers->fields['PHONE'])) {
+            $values = $common + [
+                'Student Name' => $customers->fields['NAME'],
+                'Student ID'   => $customers->fields['USER_NAME'],
+            ];
+
+            $message = $template->fields['CONTENT'];
+            foreach ($values as $label => $value) {
+                $message = str_replace('<span class="variable-badge" contenteditable="false">' . $label . '</span>', (string) $value, $message);
+            }
+
+            // Convert editor HTML to plain text
+            $message = preg_replace('/<br\s*\/?>|<\/(p|div)>/i', "\n", $message);
+            $message = html_entity_decode(strip_tags($message), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $message = trim(str_replace("\u{00A0}", ' ', $message));
+
+            sendSMS($PK_LOCATION, $customers->fields['PHONE'], $message, $customers->fields['PK_USER_MASTER']);
+        }
+        $customers->MoveNext();
+    }
+}
+
+function getAppointmentDetails($PK_APPOINTMENT_MASTER)
+{
+    global $db;
+    global $db_account;
+    global $master_database;
+
+    $APPOINTMENT_QUERY = "SELECT
+                            DOA_APPOINTMENT_MASTER.*,
+                            DOA_ENROLLMENT_MASTER.ENROLLMENT_ID,
+                            DOA_ENROLLMENT_MASTER.ENROLLMENT_NAME,
+                            DOA_SERVICE_MASTER.SERVICE_NAME,
+                            DOA_SERVICE_MASTER.PK_SERVICE_MASTER,
+                            DOA_SERVICE_MASTER.SERVICE_NAME,
+                            DOA_SERVICE_CODE.SERVICE_CODE,
+                            DOA_APPOINTMENT_STATUS.STATUS_CODE,
+                            DOA_APPOINTMENT_STATUS.APPOINTMENT_STATUS,
+                            DOA_APPOINTMENT_STATUS.COLOR_CODE AS APPOINTMENT_COLOR,
+                            DOA_SCHEDULING_CODE.COLOR_CODE,
+                            DOA_SCHEDULING_CODE.SCHEDULING_CODE,
+                            SERVICE_PROVIDER_2.PK_USER AS SERVICE_PROVIDER_2_ID,
+                            SERVICE_PROVIDER_2.FIRST_NAME AS SERVICE_PROVIDER_2_FIRST_NAME,
+                            SERVICE_PROVIDER_2.LAST_NAME AS SERVICE_PROVIDER_2_LAST_NAME,
+                            GROUP_CONCAT(DISTINCT SERVICE_PROVIDER.PK_USER) AS SERVICE_PROVIDER_ID,
+                            GROUP_CONCAT(DISTINCT DOA_USER_MASTER.PK_USER_MASTER) AS CUSTOMER_ID
+                        FROM
+                            DOA_APPOINTMENT_MASTER
+                        LEFT JOIN DOA_APPOINTMENT_SERVICE_PROVIDER ON DOA_APPOINTMENT_MASTER.PK_APPOINTMENT_MASTER = DOA_APPOINTMENT_SERVICE_PROVIDER.PK_APPOINTMENT_MASTER
+                        LEFT JOIN $master_database.DOA_USERS AS SERVICE_PROVIDER ON DOA_APPOINTMENT_SERVICE_PROVIDER.PK_USER = SERVICE_PROVIDER.PK_USER
+
+                        LEFT JOIN DOA_APPOINTMENT_SERVICE_PROVIDER_SECONDARY ON DOA_APPOINTMENT_MASTER.PK_APPOINTMENT_MASTER = DOA_APPOINTMENT_SERVICE_PROVIDER_SECONDARY.PK_APPOINTMENT_MASTER
+                        LEFT JOIN $master_database.DOA_USERS AS SERVICE_PROVIDER_2 ON DOA_APPOINTMENT_SERVICE_PROVIDER_SECONDARY.PK_USER = SERVICE_PROVIDER_2.PK_USER
+                        
+                        LEFT JOIN DOA_APPOINTMENT_CUSTOMER ON DOA_APPOINTMENT_MASTER.PK_APPOINTMENT_MASTER = DOA_APPOINTMENT_CUSTOMER.PK_APPOINTMENT_MASTER
+                        LEFT JOIN $master_database.DOA_USER_MASTER AS DOA_USER_MASTER ON DOA_APPOINTMENT_CUSTOMER.PK_USER_MASTER = DOA_USER_MASTER.PK_USER_MASTER
+                                
+                        LEFT JOIN DOA_SCHEDULING_CODE ON DOA_APPOINTMENT_MASTER.PK_SCHEDULING_CODE = DOA_SCHEDULING_CODE.PK_SCHEDULING_CODE
+                        LEFT JOIN DOA_SERVICE_MASTER ON DOA_APPOINTMENT_MASTER.PK_SERVICE_MASTER = DOA_SERVICE_MASTER.PK_SERVICE_MASTER
+                        LEFT JOIN $master_database.DOA_APPOINTMENT_STATUS AS DOA_APPOINTMENT_STATUS ON DOA_APPOINTMENT_MASTER.PK_APPOINTMENT_STATUS = DOA_APPOINTMENT_STATUS.PK_APPOINTMENT_STATUS 
+                        LEFT JOIN DOA_ENROLLMENT_MASTER ON DOA_APPOINTMENT_MASTER.PK_ENROLLMENT_MASTER = DOA_ENROLLMENT_MASTER.PK_ENROLLMENT_MASTER
+                        LEFT JOIN DOA_SERVICE_CODE ON DOA_APPOINTMENT_MASTER.PK_SERVICE_CODE = DOA_SERVICE_CODE.PK_SERVICE_CODE
+                        WHERE DOA_APPOINTMENT_MASTER.PK_APPOINTMENT_MASTER = " . (int) $PK_APPOINTMENT_MASTER;
+
+    $appointment_data = $db_account->Execute($APPOINTMENT_QUERY);
+
+    return !empty($appointment_data->fields['PK_APPOINTMENT_MASTER']) ? $appointment_data : false;
 }
 
 
