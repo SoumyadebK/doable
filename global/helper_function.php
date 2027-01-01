@@ -1801,7 +1801,16 @@ function sendAppointmentCreationText($PK_APPOINTMENT_MASTER)
 
             $message = $template->fields['CONTENT'];
             foreach ($values as $label => $value) {
-                $message = str_replace('<span class="variable-badge" contenteditable="false">' . $label . '</span>', (string) $value, $message);
+                $message = preg_replace_callback(
+                    '/<span\b[^>]*\bclass="variable-badge"[^>]*>(.*?)<\/span>/is',
+                    function ($match) use ($values) {
+                        $label = html_entity_decode(strip_tags($match[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                        $label = trim(str_replace("\u{00A0}", ' ', $label));
+
+                        return array_key_exists($label, $values) ? (string) $values[$label] : $match[0];
+                    },
+                    $message
+                );
             }
 
             // Convert editor HTML to plain text

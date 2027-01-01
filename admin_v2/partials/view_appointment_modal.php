@@ -685,7 +685,10 @@ if ($TYPE == 'appointment') {
                             showConfirmButton: false,
                             timer: 2000
                         }).then(() => {
-                            window.location.href = 'calendar.php?date=' + response.date;
+                            //window.location.href = 'calendar.php?date=' + response.date;
+                            var url = new URL(window.location.href);
+                            url.searchParams.set('date', response.date);
+                            window.location.href = url.toString();
                         });
                     } else {
                         Swal.fire({

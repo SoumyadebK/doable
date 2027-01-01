@@ -15,8 +15,7 @@ if ($_SESSION['PK_USER'] == 0 || $_SESSION['PK_USER'] == '' || (in_array($_SESSI
     exit;
 }
 
-$redirect_date = (!empty($_GET['date'])) ? date('Y-m-d', strtotime($_GET['date'])) : "";
-$header = 'all_schedules.php';
+$selected_date = !empty($_GET['date']) && strtotime($_GET['date']) ? date('Y-m-d', strtotime($_GET['date'])) : date('Y-m-d');
 
 $SERVICE_PROVIDER_ID = ' ';
 if (isset($_GET['SERVICE_PROVIDER_ID']) && $_GET['SERVICE_PROVIDER_ID'] != '') {
@@ -729,7 +728,7 @@ if (isset($_GET['standing'])) {
 
             <form id="search_form">
                 <input type="hidden" name="standing" value="<?= isset($_GET['standing']) ? $_GET['standing'] : 0 ?>">
-                <input type="text" id="CHOOSE_DATE" name="CHOOSE_DATE" class="chip date-chip m-r-15 datepicker-normal-calendar" placeholder="Choose Date" value="<?= !empty($_GET['date']) ? date('l, M d, Y', strtotime($_GET['date'])) : date('l, M d, Y') ?>" style="min-width: 240px;">
+                <input type="text" id="CHOOSE_DATE" name="CHOOSE_DATE" class="chip date-chip m-r-15 datepicker-normal-calendar" value="<?= date('l, M d, Y', strtotime($selected_date)) ?>" style="min-width: 240px;">
 
                 <?php
                 $row = $db->Execute("SELECT DISTINCT DOA_USERS.PK_USER, DOA_USERS.FIRST_NAME, DOA_USERS.LAST_NAME, DOA_USERS.DISPLAY_ORDER, DOA_USERS.ACTIVE FROM DOA_USERS INNER JOIN DOA_USER_LOCATION ON DOA_USERS.PK_USER = DOA_USER_LOCATION.PK_USER WHERE DOA_USERS.APPEAR_IN_CALENDAR = 1 AND DOA_USER_LOCATION.PK_LOCATION IN (" . $DEFAULT_LOCATION_ID . ") AND DOA_USERS.PK_ACCOUNT_MASTER = " . (int)$_SESSION['PK_ACCOUNT_MASTER'] . " ORDER BY DOA_USERS.ACTIVE DESC, DOA_USERS.DISPLAY_ORDER ASC");
@@ -837,10 +836,10 @@ if (isset($_GET['standing'])) {
             </div>
 
             <div class="view-toggle m-r-15" style="height: 37px; margin-left: auto;">
-                <button class="view-btn-icon" onclick="window.location.href='calendar.php'">
+                <button class="view-btn-icon" onclick="openCalendarView()">
                     <i class="fa fa-calendar" aria-hidden="true"></i>
                 </button>
-                <button class="view-btn-icon active" onclick="window.location.href='calendar_list_view.php'">
+                <button class="view-btn-icon active">
                     <i class="fa fa-list" aria-hidden="true"></i>
                 </button>
             </div>
@@ -1015,6 +1014,25 @@ if (isset($_GET['standing'])) {
             }
         });
 
+        function openCalendarView() {
+            var value = document.getElementById('CHOOSE_DATE').value.trim();
+
+            // "Thursday, Dec 31, 2026" -> "Dec 31, 2026"
+            var date = new Date(value.replace(/^[A-Za-z]+,\s*/, ''));
+
+            var url = 'calendar.php';
+
+            if (!isNaN(date.getTime())) {
+                // Build YYYY-MM-DD in local time (toISOString() can shift the day in IST)
+                var formatted = date.getFullYear() + '-' +
+                    String(date.getMonth() + 1).padStart(2, '0') + '-' +
+                    String(date.getDate()).padStart(2, '0');
+
+                url += '?date=' + formatted;
+            }
+
+            window.location.href = url;
+        }
 
         function showMessage() {
             if (<?= count($LOCATION_ARRAY) ?> === 1) {

@@ -798,7 +798,7 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                 <button class="view-btn-icon active">
                     <i class="fa fa-calendar" aria-hidden="true"></i>
                 </button>
-                <button class="view-btn-icon" onclick="window.location.href='calendar_list_view.php'">
+                <button type="button" class="view-btn-icon" onclick="openListView()">
                     <i class="fa fa-list" aria-hidden="true"></i>
                 </button>
             </div>
@@ -1077,6 +1077,26 @@ if ($interval->fields['TIME_SLOT_INTERVAL'] == "00:00:00") {
                 $("#search_form").submit();
             }
         });
+
+        function openListView() {
+            var value = document.getElementById('CHOOSE_DATE').value.trim();
+
+            // "Thursday, Dec 31, 2026" -> "Dec 31, 2026"
+            var date = new Date(value.replace(/^[A-Za-z]+,\s*/, ''));
+
+            var url = 'calendar_list_view.php';
+
+            if (!isNaN(date.getTime())) {
+                // Build YYYY-MM-DD in local time (toISOString() can shift the day in IST)
+                var formatted = date.getFullYear() + '-' +
+                    String(date.getMonth() + 1).padStart(2, '0') + '-' +
+                    String(date.getDate()).padStart(2, '0');
+
+                url += '?date=' + formatted;
+            }
+
+            window.location.href = url;
+        }
 
 
         function showMessage() {
